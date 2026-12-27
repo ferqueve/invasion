@@ -1,19 +1,24 @@
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
-const WIDTH=800, HEIGHT=600, BEST_KEY="aprobalo.invasion.best.v21";
+const WIDTH=800, HEIGHT=600, BEST_KEY="disenoit.olympus.invasion.best.v22";
 const settings=window.INVASION_SETTINGS||{};
+const HEROES={
+ aster:{name:"Aster",frame:0,projectile:3,speed:185,cooldown:245},
+ nerea:{name:"Nerea",frame:5,projectile:5,speed:165,cooldown:175}
+};
+let selectedHero="aster";
 const TYPES={
- soldier:{hp:1,speed:92,damage:12,points:10,size:32,tint:0xffffff},
- bronze:{hp:2,speed:115,damage:17,points:20,size:37,tint:0xe49a59},
- silver:{hp:3,speed:100,damage:22,points:30,size:42,tint:0xb5d9ff}
+ soldier:{hp:1,speed:92,damage:12,points:10,size:49,frame:1,tint:0xffffff},
+ bronze:{hp:2,speed:115,damage:17,points:20,size:52,frame:2,tint:0xffffff},
+ silver:{hp:3,speed:100,damage:22,points:30,size:55,frame:3,tint:0xffffff}
 };
 const PHASES=[
- {name:"Patrulla",quota:8,pool:["soldier"],boss:{hp:5,speed:76,damage:20,size:54,tint:0xe3b577,points:80}},
- {name:"La emboscada",quota:12,pool:["soldier","soldier","bronze"],boss:{hp:8,speed:85,damage:24,size:60,tint:0xe49a59,points:120}},
- {name:"La avanzada",quota:15,pool:["soldier","bronze","bronze","silver"],boss:{hp:11,speed:95,damage:28,size:65,tint:0xb5d9ff,points:160}},
- {name:"La fortaleza",quota:18,pool:["soldier","bronze","silver","silver"],boss:{hp:14,speed:105,damage:32,size:70,tint:0xffdc72,points:200}},
- {name:"La última resistencia",quota:22,pool:["soldier","bronze","silver","silver"],boss:{hp:18,speed:112,damage:36,size:74,tint:0xffaf40,points:300}}
+ {name:"La guardia del templo",quota:8,pool:["soldier"],boss:{hp:5,speed:76,damage:20,size:68,frame:4,tint:0xffffff,points:80}},
+ {name:"La guardia de bronce",quota:12,pool:["soldier","soldier","bronze"],boss:{hp:8,speed:85,damage:24,size:72,frame:4,tint:0xffd6b0,points:120}},
+ {name:"La guardia de plata",quota:15,pool:["soldier","bronze","bronze","silver"],boss:{hp:11,speed:95,damage:28,size:75,frame:4,tint:0xc9e4ff,points:160}},
+ {name:"El templo dorado",quota:18,pool:["soldier","bronze","silver","silver"],boss:{hp:14,speed:105,damage:32,size:80,frame:4,tint:0xffffff,points:200}},
+ {name:"La defensa del Olimpo",quota:22,pool:["soldier","bronze","silver","silver"],boss:{hp:18,speed:112,damage:36,size:86,frame:4,tint:0xffbf70,points:300}}
 ];
 const ad=window.InvasionAds;
 const reward=$("reward");
@@ -36,11 +41,16 @@ document.querySelectorAll("[data-key]").forEach(button=>{
  button.addEventListener("contextmenu",e=>e.preventDefault());
 });
 const overlay=$("overlay"),primary=$("primary"),secondary=$("secondary"),pauseBtn=$("pause-btn");
+document.querySelectorAll("[data-hero]").forEach(button=>button.addEventListener("click",()=>{
+ if(scene?.phase!=="menu"||!Object.hasOwn(HEROES,button.dataset.hero))return;
+ selectedHero=button.dataset.hero;scene.chooseHero();
+ document.querySelectorAll("[data-hero]").forEach(b=>{const current=b.dataset.hero===selectedHero;b.classList.toggle("selected",current);b.setAttribute("aria-pressed",String(current))});
+}));
 function setOverlay(kicker,title,description,action,secondaryAction=null,results=null){
  $("overlay-kicker").textContent=kicker;$("overlay-title").textContent=title;$("overlay-description").textContent=description;
  $("results").replaceChildren();$("results").hidden=!results;
  if(results)for(const [label,value] of results){const item=document.createElement("div"),labelEl=document.createElement("span"),valueEl=document.createElement("strong");labelEl.textContent=label;valueEl.textContent=value;item.append(labelEl,valueEl);$("results").append(item)}
- reward.hidden=true;reward.disabled=false;primary.disabled=false;primary.textContent=action;secondary.hidden=!secondaryAction;secondary.textContent=secondaryAction||"";overlay.hidden=false;
+ $("hero-selector").hidden=true;reward.hidden=true;reward.disabled=false;primary.disabled=false;primary.textContent=action;secondary.hidden=!secondaryAction;secondary.textContent=secondaryAction||"";overlay.hidden=false;
 }
 function syncHud(s){
  $("score").textContent=pad(s.score);$("health-value").textContent=s.health;
@@ -54,18 +64,20 @@ function rememberBest(score){if(score>best){best=score;try{localStorage.setItem(
 if(typeof Phaser==="undefined"){setOverlay("NO DISPONIBLE","No se pudo cargar Phaser","Comprobá tu conexión y volvé a cargar la página.","Recargar");primary.onclick=()=>location.reload();return}
 class InvasionScene extends Phaser.Scene{
  constructor(){super({key:"invasion"})}
- init(data){this.autostart=Boolean(data?.autostart);this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;}
+ init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;}
  preload(){
-   for(const name of ["background","player","enemy","bullet","heart","obstacle"])this.load.image(name,"img/"+name+".png");
+   this.load.image("temple","img/temple.png");
+   this.load.spritesheet("warriors","img/warriors.png",{frameWidth:512,frameHeight:512});
+   this.load.spritesheet("props","img/props.png",{frameWidth:512,frameHeight:512});
    this.load.on("loaderror",file=>{this.failedAsset=file.key});
  }
  create(){
   scene=this;clearTouch();
   if(this.failedAsset){this.phase="error";setOverlay("ERROR DE RECURSOS","Faltan gráficos","No se pudo cargar: "+this.failedAsset+". Verificá la carpeta img.","Recargar");primary.onclick=()=>location.reload();return}
-  this.add.image(WIDTH/2,HEIGHT/2,"background").setDisplaySize(WIDTH,HEIGHT).setDepth(-20);
-  this.add.rectangle(WIDTH/2,HEIGHT/2,WIDTH,HEIGHT,0x09180b,.23).setDepth(-10);
-  this.player=this.physics.add.sprite(WIDTH/2,HEIGHT/2,"player").setDisplaySize(36,36).setCollideWorldBounds(true).setDepth(3);
-  this.player.body.setSize(this.player.width*.77,this.player.height*.77,true);
+  this.add.image(WIDTH/2,HEIGHT/2,"temple").setDisplaySize(WIDTH,HEIGHT).setDepth(-20);
+  this.add.rectangle(WIDTH/2,HEIGHT/2,WIDTH,HEIGHT,0x27190b,.12).setDepth(-10);
+  this.player=this.physics.add.sprite(WIDTH/2,HEIGHT/2,"warriors",this.hero.frame).setDisplaySize(56,56).setCollideWorldBounds(true).setDepth(3);
+  this.player.body.setSize(this.player.width*.53,this.player.height*.64,true);
   this.enemies=this.physics.add.group();this.bullets=this.physics.add.group();this.hearts=this.physics.add.group();this.obstacles=this.physics.add.staticGroup();
   this.placeObstacles();
   this.cursors=this.input.keyboard.createCursorKeys();
@@ -78,7 +90,8 @@ class InvasionScene extends Phaser.Scene{
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
   syncHud(this);
   this.phase="menu";this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
-  setOverlay("MISIÓN 01","Invasion","Superá cinco fases, eliminá a los enemigos y derrotá a cada jefe.","Jugar");
+  setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo. Superá cinco fases y vencé a sus guardianes.","Jugar");
+  $("hero-selector").hidden=false;
   primary.onclick=()=>this.begin();
   if(this.autostart)this.begin();
  }
@@ -90,10 +103,18 @@ class InvasionScene extends Phaser.Scene{
    if(positions.some(p=>Phaser.Math.Distance.Between(x,y,p.x,p.y)<80))continue;
    positions.push({x,y});
   }
-  for(const p of positions)this.obstacles.create(p.x,p.y,"obstacle").setDisplaySize(42,42).refreshBody().setDepth(1);
+  for(const p of positions){
+   const frame=Phaser.Math.Between(0,2);
+   this.obstacles.create(p.x,p.y,"props",frame).setDisplaySize(frame===2?66:58,frame===2?66:58).refreshBody().setDepth(1);
+  }
+ }
+ chooseHero(){
+  this.hero=HEROES[selectedHero];
+  this.player.setTexture("warriors",this.hero.frame).setDisplaySize(56,56);
+  this.player.body.setSize(this.player.width*.53,this.player.height*.64,true);
  }
  begin(){
-  if(this.phase!=="menu")return;clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;pauseBtn.textContent="Pausa";syncHud(this);
+  if(this.phase!=="menu")return;$("hero-selector").hidden=true;clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;pauseBtn.textContent="Pausa";syncHud(this);
  }
  togglePause(){
   if(this.phase==="running"){this.phase="paused";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.textContent="Continuar";setOverlay("EN PAUSA","Pausa","La partida está detenida. Continuá cuando quieras.","Continuar","Volver al menú");primary.onclick=()=>this.togglePause();secondary.onclick=()=>this.toMenu()}
@@ -108,8 +129,8 @@ class InvasionScene extends Phaser.Scene{
   if(this.obstacles.getChildren().some(o=>Phaser.Math.Distance.Between(x,y,o.x,o.y)<(boss?80:43)))return;
   if(this.enemies.countActive(true)>=30)return;
   const config=PHASES[this.wave-1],type=boss?config.boss:TYPES[config.pool[Phaser.Math.Between(0,config.pool.length-1)]];
-  const e=this.enemies.create(x,y,"enemy").setDisplaySize(type.size,type.size).setDepth(2).setTint(type.tint);
-  e.body.setSize(e.width*.67,e.height*.75,true);
+  const e=this.enemies.create(x,y,"warriors",type.frame).setDisplaySize(type.size,type.size).setDepth(2).setTint(type.tint);
+  e.body.setSize(e.width*.56,e.height*.72,true);
   e.hp=e.maxHp=type.hp;e.speed=type.speed+(boss?0:(this.wave-1)*5);e.damage=type.damage;e.points=type.points;e.isBoss=boss;
   if(boss){this.boss=e;this.floatText(x,y,"¡JEFE!","#ffdc72")}
   this.physics.moveToObject(e,this.player,e.speed);
@@ -118,11 +139,11 @@ class InvasionScene extends Phaser.Scene{
   if(this.hearts.countActive(true)>=4)return;
   for(let tries=0;tries<25;tries++){const x=Phaser.Math.Between(45,WIDTH-45),y=Phaser.Math.Between(45,HEIGHT-45);
     if(this.obstacles.getChildren().some(o=>Phaser.Math.Distance.Between(x,y,o.x,o.y)<44))continue;
-    this.hearts.create(x,y,"heart").setDisplaySize(22,22).setDepth(2);return}
+    this.hearts.create(x,y,"props",4).setDisplaySize(34,34).setDepth(2);return}
  }
  shoot(){
-  const b=this.bullets.create(this.player.x+this.aim.x*20,this.player.y+this.aim.y*20,"bullet").setDisplaySize(11,11).setDepth(4);
-  b.born=this.elapsed;b.body.setVelocity(this.aim.x*445,this.aim.y*445);this.nextShot=this.elapsed+220;
+  const b=this.bullets.create(this.player.x+this.aim.x*20,this.player.y+this.aim.y*20,"props",this.hero.projectile).setDisplaySize(22,22).setDepth(4);
+  b.born=this.elapsed;b.body.setVelocity(this.aim.x*445,this.aim.y*445);this.nextShot=this.elapsed+this.hero.cooldown;
  }
  hitEnemy(player,enemy){
   if(this.phase!=="running"||!enemy.active||this.elapsed<this.invulnerableUntil)return;
@@ -187,7 +208,7 @@ class InvasionScene extends Phaser.Scene{
  }
  end(victory){
   if(this.finished)return;this.finished=true;this.phase="ended";this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
-  setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Game over",victory?"Derrotaste a los cinco jefes.":"La invasión te superó. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
+  setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
   if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive()}
  }
@@ -202,7 +223,7 @@ class InvasionScene extends Phaser.Scene{
   this.elapsed+=Math.min(delta,100);this.player.setAlpha(this.elapsed<this.invulnerableUntil&&Math.floor(this.elapsed/100)%2===0?.45:1);
   const left=touch.left||this.cursors.left.isDown||this.keys.left.isDown,right=touch.right||this.cursors.right.isDown||this.keys.right.isDown,up=touch.up||this.cursors.up.isDown||this.keys.up.isDown,down=touch.down||this.cursors.down.isDown||this.keys.down.isDown;
   const dx=Number(right)-Number(left),dy=Number(down)-Number(up);
-  if(dx||dy){this.aim.set(dx,dy).normalize();this.player.body.setVelocity(this.aim.x*170,this.aim.y*170)}else this.player.body.setVelocity(0);
+  if(dx||dy){this.aim.set(dx,dy).normalize();this.player.body.setVelocity(this.aim.x*this.hero.speed,this.aim.y*this.hero.speed)}else this.player.body.setVelocity(0);
   if((touch.fire||this.keys.fire.isDown)&&this.elapsed>=this.nextShot)this.shoot();
   if(this.elapsed>=this.nextEnemy){
    const quotaReached=this.kills>=PHASES[this.wave-1].quota;
@@ -219,7 +240,7 @@ pauseBtn.addEventListener("click",()=>scene?.togglePause());
 window.addEventListener("blur",()=>{clearTouch();if(scene?.phase==="running")scene.togglePause()});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&scene?.phase==="running")scene.togglePause()});
 const game=new Phaser.Game({type:Phaser.AUTO,parent:"game-canvas",width:WIDTH,height:HEIGHT,backgroundColor:"#08120b",scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},physics:{default:"arcade",arcade:{gravity:{x:0,y:0},debug:false}},scene:[InvasionScene],input:{keyboard:{capture:[32,37,38,39,40]}}});
-// The separate tracking endpoint must be configured before activation, to avoid mixing Capital's totals.
+// Tracking is disabled until a dedicated hostname and endpoint are configured.
 if(settings.edition!=="portal"&&location.hostname===settings.productionHost&&/^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/i.test(settings.goatcounterEndpoint||"")){
  const endpoint=settings.goatcounterEndpoint,script=document.createElement("script");script.async=true;script.src="https://gc.zgo.at/count.js";script.setAttribute("data-goatcounter",endpoint);document.head.append(script);
  if(settings.showPublicCounter)fetch(endpoint.replace(/\/count$/,"/counter/TOTAL.json"),{credentials:"omit"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(typeof data.count==="string"||typeof data.count==="number"){$("visits").textContent="Visitas registradas: "+data.count;$("visits").hidden=false}}).catch(()=>{});

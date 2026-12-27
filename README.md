@@ -1,56 +1,74 @@
-# Invasion 2.1 — Arcade de Aprobalo
+# Guerreros del Olimpo: Invasión — 2.2
 
-Prototipo de monetización de Fernando Quevedo. Se conserva el aspecto de Invasion 2.0 y los seis PNG originales. No se modifica invasionjap ni otro repositorio. Esta versión utiliza cinco fases, no una meta fija de 1000 puntos.
+Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
-## Probar en Windows
-Descomprimir el ZIP, abrir PowerShell en la carpeta que contiene index.html y ejecutar:
+## Ejecutar localmente
+
+Descomprimir la actualización y abrir PowerShell en la carpeta de `index.html`:
 
 ```powershell
 python -m http.server 8000
 ```
 
-Abrir http://localhost:8000. Phaser 3.55.2 está incluido localmente con su licencia MIT: no requiere un CDN para jugar. Los archivos gráficos también son locales.
+Visitar http://localhost:8000. Phaser y todos los recursos necesarios están incluidos. No se necesita instalar npm, disponer de un backend ni conectarse a un CDN.
 
 - Flechas / WASD: movimiento.
-- Espacio: disparo en la última dirección.
-- Enter: pausar, continuar o avanzar; Escape: menú.
-- Móvil: cruceta y botón de disparo.
-- Corazones: +20 salud. Al pasar de fase, +15 salud.
-- El récord se guarda localmente, con una clave nueva porque cambió el sistema de puntuación.
+- Espacio: lanzar un ataque de energía en la última dirección.
+- Enter: iniciar, pausar, continuar o avanzar.
+- Escape: volver al menú.
+- Móvil: cruceta y botón ENERGÍA.
+- Cristal verde: +20 salud. Pasar de fase: +15.
+- El récord se almacena localmente con una clave nueva, independiente de la versión anterior.
 
-## Fases
-| Fase | Enemigos a eliminar | Tipos disponibles | Vida del jefe |
+## Personajes y progresión
+
+En la pantalla inicial se puede elegir entre **Aster** (más rápido, energía azul) y **Nerea** (mayor cadencia de ataque, energía roja). Las configuraciones de los personajes están en el objeto HEROES de game.js. Los nombres y atributos son propuestas originales y se pueden editar.
+
+| Fase | Enemigos a eliminar | Tipos | Vida del jefe |
 |---|---:|---|---:|
-| Patrulla | 8 | Soldado | 5 |
-| La emboscada | 12 | Soldado, bronce | 8 |
-| La avanzada | 15 | Soldado, bronce, plata | 11 |
-| La fortaleza | 18 | Los tres | 14 |
-| La última resistencia | 22 | Los tres | 18 |
+| La guardia del templo | 8 | Soldado | 5 |
+| La guardia de bronce | 12 | Soldado y bronce | 8 |
+| La guardia de plata | 15 | Soldado, bronce y plata | 11 |
+| El templo dorado | 18 | Los tres | 14 |
+| La defensa del Olimpo | 22 | Los tres | 18 |
 
-Los enemigos normales usan el sprite existente con tamaños y tintes diferentes. Tienen 1, 2 y 3 puntos de vida, respectivamente, y diferentes velocidades, valores y daño. Los jefes atraviesan obstáculos para no quedar atrapados, pero los disparos no atraviesan obstáculos. Los valores son provisionales para el balance. Todavía no son personajes de Guerreros del Olimpo.
+Cada categoría usa un sprite diferente. Soldados, bronce y plata tienen 1, 2 y 3 puntos de vida, respectivamente. El jefe dorado tiene cinco variantes de dificultad y comparte el mismo arte, con ligeras variaciones cromáticas. Como en la versión anterior, los jefes pueden atravesar obstáculos para evitar quedar atrapados. Los disparos no atraviesan obstáculos. Una única arena de templo sirve como escenario del prototipo; no se prometen cinco mapas distintos.
 
-## Publicidad: tres modos
+## Recursos gráficos
 
-Configurar `settings.js`. La versión entregada está en modo DEMO: no carga publicidad real, no requiere credenciales, no genera ingresos.
+Los tres PNG son los originales generados para este prototipo. No hay dependencias de franquicias externas.
 
-- `edition: "own", adMode: "demo"`: simulación claramente identificada. Al terminar las fases pares (2 y 4), si pasaron 60 segundos de juego desde el inicio / último anuncio, aparece una prueba de tres segundos. En la derrota, se puede simular un anuncio voluntario para revivir una vez con 50 de salud. Cancelar no revive; cancelar un intersticial deja continuar.
-- Para comprobar rápidamente intersticiales, ajustar temporalmente `adEveryPhases: 1` y `adMinGameplayMs: 0`.
-- `edition: "own", adMode: "off"`: versión pública propia sin anuncios simulados. En esta edición puede configurarse `projectUrl` con la URL HTTPS del futuro RPG y un endpoint GoatCounter exclusivo del minijuego. Luego se puede evaluar una solución de anuncios aprobada para el sitio propio.
-- `edition: "portal", adMode: "gd", gameId: "ID_REAL"`: perfil de distribución, únicamente después de la aprobación y de registrar el juego. Oculta enlaces externos y desactiva GoatCounter. Si el SDK no está disponible, no ofrece reanimación y permite avanzar normalmente. En modo portal la simulación queda deshabilitada.
+| Archivo | Dimensiones | Contenido |
+|---|---|---|
+| img/warriors.png | 1536 × 1024 | 6 personajes: Aster, soldado, bronce, plata, guardián dorado y Nerea |
+| img/props.png | 1536 × 1024 | 6 objetos: roca, columna, olivo, energía azul, cristal de salud y energía roja |
+| img/temple.png | 1448 × 1086 | Mapa de patio del templo, relación 4:3 |
 
-El adaptador ads.js separa la gestión del anuncio de las reglas de juego. La integración candidata de GameDistribution usa GD_OPTIONS, SDK_READY, SDK_GAME_START, SDK_ERROR, SDK_REWARDED_WATCH_COMPLETE y showAd("interstitial"/"rewarded"). El flujo de recompensa requiere confirmación explícita del SDK, nunca solo el cierre del anuncio. El juego queda detenido mientras espera. Falta verificar el comportamiento real, la gestión de consentimiento, la configuración de la cuenta y las condiciones de la revisión con el SDK y el ID que proporcione GameDistribution. No enviar el modo demo a revisión.
+Los dos atlas contienen 3 columnas × 2 filas de 512 píxeles por celda, con transparencia. Phaser carga cada celda por índice (0 a 5, de izquierda a derecha, de arriba abajo). Los personajes no tienen animaciones de caminar ni rotación de perspectiva todavía. Para agregar nuevos tipos de enemigos, ampliar el objeto TYPES y los pools de PHASES de game.js. No es necesario separar los PNG en archivos individuales.
+
+## Publicidad
+
+La entrega está en modo de prueba, sin anuncios reales ni ingresos. Configurar `settings.js`:
+
+- `edition: "own", adMode: "demo"`: simula una pausa de tres segundos al terminar fases pares si se ha cumplido el mínimo de tiempo. Permite probar una reanimación voluntaria por partida con 50 puntos de salud. Cancelar no revive; cancelar un intersticial permite continuar.
+- Para probar pronto la transición publicitaria, ajustar temporalmente `adEveryPhases: 1` y `adMinGameplayMs: 0`.
+- `edition: "own", adMode: "off"`: edición propia pública sin simulación. Configurar opcionalmente projectUrl con la URL HTTPS del RPG.
+- `edition: "portal", adMode: "gd", gameId: "ID_REAL"`: edición candidata para GameDistribution; solo tras aprobación y registro del juego. Elimina enlaces externos, desactiva GoatCounter y no habilita simulaciones.
+
+El módulo ads.js mantiene la misma lógica de la versión 2.1. La integración real y la gestión de consentimiento aún requieren validar el SDK, la cuenta, el identificador, los formatos de anuncios y la revisión de la plataforma. No enviar el modo demo a revisión.
 
 Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistribution.com/developers/faq/
 
-## Publicar la edición propia
-1. Usar un repositorio nuevo o el repo independiente de Invasion; preservar invasionjap y el CNAME existente.
-2. Copiar el contenido del ZIP a la raíz, incluidos img/ y vendor/.
-3. Cambiar a modo off si no se trata de una prueba.
-4. Configurar el dominio en GitHub Pages y DNS. Editar productionHost con el hostname final. No se inventa todavía el subdominio definitivo de Guerreros del Olimpo.
-5. Confirmar los términos del alojamiento antes de usar publicidad comercial.
+## GitHub Pages
 
-## Pendientes
-Aprobación de la cuenta de GameDistribution, ID del juego, integración/validación real de anuncios, derechos comerciales de recursos gráficos, balance mediante partidas completas, localización inglés/portugués y eventual rediseño original mitológico.
+1. Antes de copiar, guardar o hacer commit de las configuraciones propias existentes y preservar cualquier archivo CNAME.
+2. Copiar el contenido del ZIP a la raíz del repositorio independiente de Invasión (no al RPG principal ni al proyecto histórico invasionjap).
+3. Las seis imágenes antiguas `background.png`, `player.png`, `enemy.png`, `bullet.png`, `heart.png` y `obstacle.png` ya no se utilizan; se pueden retirar de img/ en este repo si se desea.
+4. En settings.js, establecer la configuración de anuncios deseada. Para una publicación sin anuncios reales elegir el modo off. El dominio de producción y el endpoint GoatCounter quedan vacíos hasta que se configure un sitio de analítica exclusivo.
+5. Hacer commit y push. En Settings → Pages, publicar desde main y raíz.
+6. Configurar el subdominio definitivo y HTTPS cuando se decida el hostname. No se incluye CNAME inventado; preservar el real.
+7. Antes de la explotación comercial, revisar las condiciones del alojamiento.
 
-## Pruebas realizadas
-`node tests/smoke.cjs`: pruebas de lógica con Phaser, DOM y SDK simulados (cinco fases, jefes, pausa, publicidad cancelada, recompensa, victoria y fallos de SDK). Se verificó la sintaxis JavaScript y la integridad de los PNG. El navegador disponible en el entorno no pudo iniciarse; aún falta una prueba visual y una partida real en Chrome/Edge, así como probar táctil en un móvil.
+## Validación y próximos pasos
+
+Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser, DOM y SDK, sin red). Validar también con una partida real en el navegador y en móvil. El nivel de dificultad, las animaciones, los mapas adicionales, las traducciones y los anuncios reales quedan pendientes.

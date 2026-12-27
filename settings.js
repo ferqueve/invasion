@@ -6,7 +6,7 @@ window.INVASION_SETTINGS = Object.freeze({
   adEveryPhases: 2,
   adMinGameplayMs: 60000,
   projectUrl: "", // future Guerreros del Olimpo URL, HTTPS only
-  productionHost: "invasion.aprobalo.com",
+  productionHost: "", // Set the exact hostname of the deployed minigame
   goatcounterEndpoint: "",
   showPublicCounter: true
 });
