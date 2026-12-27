@@ -1,0 +1,227 @@
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const WIDTH=800, HEIGHT=600, BEST_KEY="aprobalo.invasion.best.v21";
+const settings=window.INVASION_SETTINGS||{};
+const TYPES={
+ soldier:{hp:1,speed:92,damage:12,points:10,size:32,tint:0xffffff},
+ bronze:{hp:2,speed:115,damage:17,points:20,size:37,tint:0xe49a59},
+ silver:{hp:3,speed:100,damage:22,points:30,size:42,tint:0xb5d9ff}
+};
+const PHASES=[
+ {name:"Patrulla",quota:8,pool:["soldier"],boss:{hp:5,speed:76,damage:20,size:54,tint:0xe3b577,points:80}},
+ {name:"La emboscada",quota:12,pool:["soldier","soldier","bronze"],boss:{hp:8,speed:85,damage:24,size:60,tint:0xe49a59,points:120}},
+ {name:"La avanzada",quota:15,pool:["soldier","bronze","bronze","silver"],boss:{hp:11,speed:95,damage:28,size:65,tint:0xb5d9ff,points:160}},
+ {name:"La fortaleza",quota:18,pool:["soldier","bronze","silver","silver"],boss:{hp:14,speed:105,damage:32,size:70,tint:0xffdc72,points:200}},
+ {name:"La última resistencia",quota:22,pool:["soldier","bronze","silver","silver"],boss:{hp:18,speed:112,damage:36,size:74,tint:0xffaf40,points:300}}
+];
+const ad=window.InvasionAds;
+const reward=$("reward");
+if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
+else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
+
+const pad=(n,len=4)=>String(n).padStart(len,"0");
+const formatTime=ms=>pad(Math.floor(ms/60000),2)+":"+pad(Math.floor(ms/1000)%60,2);
+let best=0;try{const n=Number(localStorage.getItem(BEST_KEY));if(Number.isFinite(n)&&n>=0)best=n}catch{}
+$("best").textContent=pad(best);
+let scene=null;
+const touch={up:false,down:false,left:false,right:false,fire:false}, touchPointers=[];
+function clearTouch(){for(const pointers of touchPointers)pointers.clear();for(const k of Object.keys(touch))touch[k]=false;document.querySelectorAll("[data-key]").forEach(b=>b.classList.remove("pressed"))}
+document.querySelectorAll("[data-key]").forEach(button=>{
+ const key=button.dataset.key, pointers=new Set();touchPointers.push(pointers);
+ const refresh=()=>{touch[key]=pointers.size>0;button.classList.toggle("pressed",touch[key])};
+ button.addEventListener("pointerdown",e=>{e.preventDefault();if(scene?.phase!=="running")return;pointers.add(e.pointerId);try{button.setPointerCapture(e.pointerId)}catch{}refresh()});
+ const release=e=>{pointers.delete(e.pointerId);refresh()};
+ for(const name of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(name,release);
+ button.addEventListener("contextmenu",e=>e.preventDefault());
+});
+const overlay=$("overlay"),primary=$("primary"),secondary=$("secondary"),pauseBtn=$("pause-btn");
+function setOverlay(kicker,title,description,action,secondaryAction=null,results=null){
+ $("overlay-kicker").textContent=kicker;$("overlay-title").textContent=title;$("overlay-description").textContent=description;
+ $("results").replaceChildren();$("results").hidden=!results;
+ if(results)for(const [label,value] of results){const item=document.createElement("div"),labelEl=document.createElement("span"),valueEl=document.createElement("strong");labelEl.textContent=label;valueEl.textContent=value;item.append(labelEl,valueEl);$("results").append(item)}
+ reward.hidden=true;reward.disabled=false;primary.disabled=false;primary.textContent=action;secondary.hidden=!secondaryAction;secondary.textContent=secondaryAction||"";overlay.hidden=false;
+}
+function syncHud(s){
+ $("score").textContent=pad(s.score);$("health-value").textContent=s.health;
+ $("health-fill").style.width=s.health+"%";$("health-fill").style.background=s.health>55?"#79c975":s.health>25?"#e2b452":"#ec7166";
+ $("health-fill").parentElement.setAttribute("aria-valuenow",String(s.health));
+ $("wave").textContent=pad(s.wave,2)+"/"+pad(PHASES.length,2);
+ const phase=PHASES[s.wave-1],status=phase.name+" · "+(s.boss?.active?"Jefe: "+s.boss.hp+"/"+s.boss.maxHp+" vida":Math.min(s.kills,phase.quota)+"/"+phase.quota+" enemigos");if($("phase-status").textContent!==status)$("phase-status").textContent=status;$("time").textContent=formatTime(s.elapsed);
+ $("best").textContent=pad(best);
+}
+function rememberBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best))}catch{}}}
+if(typeof Phaser==="undefined"){setOverlay("NO DISPONIBLE","No se pudo cargar Phaser","Comprobá tu conexión y volvé a cargar la página.","Recargar");primary.onclick=()=>location.reload();return}
+class InvasionScene extends Phaser.Scene{
+ constructor(){super({key:"invasion"})}
+ init(data){this.autostart=Boolean(data?.autostart);this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;}
+ preload(){
+   for(const name of ["background","player","enemy","bullet","heart","obstacle"])this.load.image(name,"img/"+name+".png");
+   this.load.on("loaderror",file=>{this.failedAsset=file.key});
+ }
+ create(){
+  scene=this;clearTouch();
+  if(this.failedAsset){this.phase="error";setOverlay("ERROR DE RECURSOS","Faltan gráficos","No se pudo cargar: "+this.failedAsset+". Verificá la carpeta img.","Recargar");primary.onclick=()=>location.reload();return}
+  this.add.image(WIDTH/2,HEIGHT/2,"background").setDisplaySize(WIDTH,HEIGHT).setDepth(-20);
+  this.add.rectangle(WIDTH/2,HEIGHT/2,WIDTH,HEIGHT,0x09180b,.23).setDepth(-10);
+  this.player=this.physics.add.sprite(WIDTH/2,HEIGHT/2,"player").setDisplaySize(36,36).setCollideWorldBounds(true).setDepth(3);
+  this.player.body.setSize(this.player.width*.77,this.player.height*.77,true);
+  this.enemies=this.physics.add.group();this.bullets=this.physics.add.group();this.hearts=this.physics.add.group();this.obstacles=this.physics.add.staticGroup();
+  this.placeObstacles();
+  this.cursors=this.input.keyboard.createCursorKeys();
+  const keys=Phaser.Input.Keyboard.KeyCodes;
+  this.keys=this.input.keyboard.addKeys({up:keys.W,down:keys.S,left:keys.A,right:keys.D,fire:keys.SPACE,enter:keys.ENTER,esc:keys.ESC});
+  this.physics.add.collider(this.player,this.obstacles);this.physics.add.collider(this.enemies,this.obstacles,null,(enemy)=>!enemy.isBoss,this);
+  this.physics.add.overlap(this.player,this.enemies,this.hitEnemy,null,this);
+  this.physics.add.overlap(this.bullets,this.enemies,this.hitBullet,null,this);
+  this.physics.add.overlap(this.bullets,this.obstacles,bullet=>bullet.destroy(),null,this);
+  this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
+  syncHud(this);
+  this.phase="menu";this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  setOverlay("MISIÓN 01","Invasion","Superá cinco fases, eliminá a los enemigos y derrotá a cada jefe.","Jugar");
+  primary.onclick=()=>this.begin();
+  if(this.autostart)this.begin();
+ }
+ placeObstacles(){
+  const positions=[];
+  for(let attempt=0;positions.length<15&&attempt<300;attempt++){
+   const x=Phaser.Math.Between(75,WIDTH-75),y=Phaser.Math.Between(75,HEIGHT-75);
+   if(Phaser.Math.Distance.Between(x,y,WIDTH/2,HEIGHT/2)<105)continue;
+   if(positions.some(p=>Phaser.Math.Distance.Between(x,y,p.x,p.y)<80))continue;
+   positions.push({x,y});
+  }
+  for(const p of positions)this.obstacles.create(p.x,p.y,"obstacle").setDisplaySize(42,42).refreshBody().setDepth(1);
+ }
+ begin(){
+  if(this.phase!=="menu")return;clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;pauseBtn.textContent="Pausa";syncHud(this);
+ }
+ togglePause(){
+  if(this.phase==="running"){this.phase="paused";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.textContent="Continuar";setOverlay("EN PAUSA","Pausa","La partida está detenida. Continuá cuando quieras.","Continuar","Volver al menú");primary.onclick=()=>this.togglePause();secondary.onclick=()=>this.toMenu()}
+  else if(this.phase==="paused"){clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.textContent="Pausa"}
+ }
+ toMenu(){if(this.phase==="ad")return;clearTouch();this.scene.restart({autostart:false})}
+ retry(){if(this.phase==="ad")return;clearTouch();this.scene.restart({autostart:true})}
+ spawnEnemy(boss=false){
+  const side=Phaser.Math.Between(0,3);let x,y;
+  if(side===0){x=12;y=Phaser.Math.Between(35,HEIGHT-35)}else if(side===1){x=WIDTH-12;y=Phaser.Math.Between(35,HEIGHT-35)}else if(side===2){x=Phaser.Math.Between(35,WIDTH-35);y=12}else{x=Phaser.Math.Between(35,WIDTH-35);y=HEIGHT-12}
+  if(Phaser.Math.Distance.Between(x,y,this.player.x,this.player.y)<135)return;
+  if(this.obstacles.getChildren().some(o=>Phaser.Math.Distance.Between(x,y,o.x,o.y)<(boss?80:43)))return;
+  if(this.enemies.countActive(true)>=30)return;
+  const config=PHASES[this.wave-1],type=boss?config.boss:TYPES[config.pool[Phaser.Math.Between(0,config.pool.length-1)]];
+  const e=this.enemies.create(x,y,"enemy").setDisplaySize(type.size,type.size).setDepth(2).setTint(type.tint);
+  e.body.setSize(e.width*.67,e.height*.75,true);
+  e.hp=e.maxHp=type.hp;e.speed=type.speed+(boss?0:(this.wave-1)*5);e.damage=type.damage;e.points=type.points;e.isBoss=boss;
+  if(boss){this.boss=e;this.floatText(x,y,"¡JEFE!","#ffdc72")}
+  this.physics.moveToObject(e,this.player,e.speed);
+ }
+ spawnHeart(){
+  if(this.hearts.countActive(true)>=4)return;
+  for(let tries=0;tries<25;tries++){const x=Phaser.Math.Between(45,WIDTH-45),y=Phaser.Math.Between(45,HEIGHT-45);
+    if(this.obstacles.getChildren().some(o=>Phaser.Math.Distance.Between(x,y,o.x,o.y)<44))continue;
+    this.hearts.create(x,y,"heart").setDisplaySize(22,22).setDepth(2);return}
+ }
+ shoot(){
+  const b=this.bullets.create(this.player.x+this.aim.x*20,this.player.y+this.aim.y*20,"bullet").setDisplaySize(11,11).setDepth(4);
+  b.born=this.elapsed;b.body.setVelocity(this.aim.x*445,this.aim.y*445);this.nextShot=this.elapsed+220;
+ }
+ hitEnemy(player,enemy){
+  if(this.phase!=="running"||!enemy.active||this.elapsed<this.invulnerableUntil)return;
+  if(!enemy.isBoss)enemy.destroy();
+  this.invulnerableUntil=this.elapsed+850;
+  this.health=Math.max(0,this.health-enemy.damage);syncHud(this);this.floatText(player.x,player.y,"−"+enemy.damage,"#ff8278");
+  if(this.health===0)this.end(false);
+ }
+ hitBullet(bullet,enemy){
+  if(this.phase!=="running"||!bullet.active||!enemy.active)return;
+  bullet.destroy();enemy.hp--;
+  if(enemy.hp>0){this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");return}
+  const boss=enemy.isBoss;this.score+=enemy.points;enemy.destroy();rememberBest(this.score);
+  if(boss){this.boss=null;syncHud(this);if(this.wave===PHASES.length)this.end(true);else this.completePhase();return}
+  this.kills=Math.min(PHASES[this.wave-1].quota,this.kills+1);
+  syncHud(this);
+ }
+ completePhase(){
+  if(this.phase!=="running")return;
+  this.phase="intermission";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.disabled=true;
+  const next=PHASES[this.wave];
+  const every=Math.max(1,Number(settings.adEveryPhases)||2);
+  const eligible=this.wave%every===0&&this.elapsed-this.lastAd>=Math.max(0,Number(settings.adMinGameplayMs ?? 60000))&&ad?.available();
+  setOverlay("FASE SUPERADA","¡Bien hecho!", "Próxima fase: "+next.name+". Recuperás 15 puntos de salud al continuar."+(eligible?(ad.mode==="demo"?" Sigue una pausa publicitaria de prueba.":" Sigue una pausa publicitaria."):""),"Siguiente fase","Volver al menú",[["PUNTOS",pad(this.score)],["FASE",this.wave+"/"+PHASES.length]]);
+  primary.onclick=async()=>{
+   if(this.phase!=="intermission")return;
+   if(eligible&&ad.available()){
+    this.phase="ad";primary.disabled=true;secondary.hidden=true;
+    await ad.request("interstitial");this.lastAd=this.elapsed;
+   }
+   this.nextPhase();
+  };
+  secondary.onclick=()=>this.toMenu();
+ }
+ nextPhase(){
+  if(!["intermission","ad"].includes(this.phase))return;
+  this.enemies.clear(true,true);this.bullets.clear(true,true);this.hearts.clear(true,true);
+  this.wave++;this.kills=0;this.boss=null;this.health=Math.min(100,this.health+15);
+  this.player.body.reset(WIDTH/2,HEIGHT/2);this.invulnerableUntil=this.elapsed+1000;
+  this.nextEnemy=this.elapsed+950;this.nextHeart=this.elapsed+7000;this.nextShot=this.elapsed;
+  this.phase="running";clearTouch();this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;syncHud(this);
+ }
+ async tryRevive(){
+  if(this.phase!=="ended"||this.health!==0||this.revived||!ad?.available())return;
+  this.phase="ad";reward.disabled=true;primary.disabled=true;secondary.hidden=true;
+  const result=await ad.request("rewarded");
+  if(!result.completed){this.phase="ended";reward.disabled=false;primary.disabled=false;secondary.hidden=false;
+   $("overlay-description").textContent="No se completó el anuncio. Podés volver a intentarlo o empezar otra partida.";
+   reward.hidden=!ad.available();return}
+  this.revived=true;this.finished=false;this.health=50;this.invulnerableUntil=this.elapsed+2500;
+  this.player.body.reset(WIDTH/2,HEIGHT/2);this.player.body.setVelocity(0);
+  for(const e of this.enemies.getChildren().slice())if(e.active&&Phaser.Math.Distance.Between(e.x,e.y,this.player.x,this.player.y)<120){
+   if(e.isBoss){e.setPosition(30,30);e.body.updateFromGameObject()}else e.destroy();
+  }
+  this.bullets.clear(true,true);this.nextEnemy=this.elapsed+1200;this.lastAd=this.elapsed;
+  this.phase="running";clearTouch();this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;syncHud(this);
+ }
+ collectHeart(player,heart){if(this.phase!=="running"||!heart.active)return;heart.destroy();this.health=Math.min(100,this.health+20);syncHud(this);this.floatText(player.x,player.y,"+20","#d3ef99")}
+ floatText(x,y,word,color){
+  const t=this.add.text(x,y-18,word,{fontFamily:"Arial",fontSize:"23px",fontStyle:"bold",color,stroke:"#0b170d",strokeThickness:4}).setOrigin(.5).setDepth(5);
+  this.tweens.add({targets:t,y:y-55,alpha:0,duration:650,onComplete:()=>t.destroy()});
+ }
+ end(victory){
+  if(this.finished)return;this.finished=true;this.phase="ended";this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Game over",victory?"Derrotaste a los cinco jefes.":"La invasión te superó. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
+  primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
+  if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive()}
+ }
+ update(_time,delta){
+  if(!this.keys||this.phase==="ad")return;
+  if(Phaser.Input.Keyboard.JustDown(this.keys.esc)){if(this.phase!=="menu"&&this.phase!=="error")this.toMenu();return}
+  if(Phaser.Input.Keyboard.JustDown(this.keys.enter)&&document.activeElement?.tagName!=="BUTTON"){
+   if(this.phase==="menu")this.begin();else if(this.phase==="ended")this.retry();else if(this.phase==="intermission")primary.click();else this.togglePause();
+   return;
+  }
+  if(this.phase!=="running")return;
+  this.elapsed+=Math.min(delta,100);this.player.setAlpha(this.elapsed<this.invulnerableUntil&&Math.floor(this.elapsed/100)%2===0?.45:1);
+  const left=touch.left||this.cursors.left.isDown||this.keys.left.isDown,right=touch.right||this.cursors.right.isDown||this.keys.right.isDown,up=touch.up||this.cursors.up.isDown||this.keys.up.isDown,down=touch.down||this.cursors.down.isDown||this.keys.down.isDown;
+  const dx=Number(right)-Number(left),dy=Number(down)-Number(up);
+  if(dx||dy){this.aim.set(dx,dy).normalize();this.player.body.setVelocity(this.aim.x*170,this.aim.y*170)}else this.player.body.setVelocity(0);
+  if((touch.fire||this.keys.fire.isDown)&&this.elapsed>=this.nextShot)this.shoot();
+  if(this.elapsed>=this.nextEnemy){
+   const quotaReached=this.kills>=PHASES[this.wave-1].quota;
+   if(!quotaReached)this.spawnEnemy();else if(!this.boss?.active)this.spawnEnemy(true);
+   this.nextEnemy=this.elapsed+Math.max(480,1100-(this.wave-1)*125);
+  }
+  if(this.elapsed>=this.nextHeart){this.spawnHeart();this.nextHeart=this.elapsed+10000}
+  if(this.elapsed-this.lastSteer>=200){for(const e of this.enemies.getChildren())if(e.active)this.physics.moveToObject(e,this.player,e.speed);this.lastSteer=this.elapsed}
+  for(const b of this.bullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>2300))b.destroy();
+  syncHud(this);
+ }
+}
+pauseBtn.addEventListener("click",()=>scene?.togglePause());
+window.addEventListener("blur",()=>{clearTouch();if(scene?.phase==="running")scene.togglePause()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&scene?.phase==="running")scene.togglePause()});
+const game=new Phaser.Game({type:Phaser.AUTO,parent:"game-canvas",width:WIDTH,height:HEIGHT,backgroundColor:"#08120b",scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},physics:{default:"arcade",arcade:{gravity:{x:0,y:0},debug:false}},scene:[InvasionScene],input:{keyboard:{capture:[32,37,38,39,40]}}});
+// The separate tracking endpoint must be configured before activation, to avoid mixing Capital's totals.
+if(settings.edition!=="portal"&&location.hostname===settings.productionHost&&/^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/i.test(settings.goatcounterEndpoint||"")){
+ const endpoint=settings.goatcounterEndpoint,script=document.createElement("script");script.async=true;script.src="https://gc.zgo.at/count.js";script.setAttribute("data-goatcounter",endpoint);document.head.append(script);
+ if(settings.showPublicCounter)fetch(endpoint.replace(/\/count$/,"/counter/TOTAL.json"),{credentials:"omit"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(typeof data.count==="string"||typeof data.count==="number"){$("visits").textContent="Visitas registradas: "+data.count;$("visits").hidden=false}}).catch(()=>{});
+}
+})();

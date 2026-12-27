@@ -1,0 +1,37 @@
+// Node-only logic test. Phaser and browser DOM are mocked; this is not a rendering test.
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+const element=()=>({hidden:false,disabled:false,style:{},textContent:'',parentElement:{setAttribute(){}},classList:{remove(){},toggle(){}},addEventListener(){},replaceChildren(){},append(){},setAttribute(){},remove(){},click(){return this.onclick?.()},showModal(){this.open=true},close(){this.open=false}});
+const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)};
+const doc={getElementById:get,querySelectorAll:()=>[],addEventListener(){},createElement:element,head:{append(){}}};
+function sprite(x=0,y=0){return {x,y,width:32,height:32,active:true,body:{setVelocity(){},reset(x,y){},setSize(){},updateFromGameObject(){}},destroy(){this.active=false},setDisplaySize(){return this},setDepth(){return this},setTint(){return this},setAlpha(){return this},setCollideWorldBounds(){return this},refreshBody(){return this},setOrigin(){return this},setPosition(x,y){this.x=x;this.y=y;return this}}}
+function group(){let children=[];return {create(x,y){const o=sprite(x,y);children.push(o);return o},getChildren(){return children},countActive(){return children.filter(o=>o.active).length},clear(){children=[]}}}
+let SceneClass, adResult=true,adCalls=[];
+const Phaser={Scene:class{},Math:{Vector2:class{constructor(x,y){this.x=x;this.y=y}set(x,y){this.x=x;this.y=y;return this}normalize(){return this}},Between:(a,b)=>Math.floor((a+b)/2),Distance:{Between:(a,b,c,d)=>Math.hypot(a-c,b-d)}},AUTO:0,Scale:{FIT:0,CENTER_BOTH:0},Game:class{constructor(config){SceneClass=config.scene[0]}},Input:{Keyboard:{KeyCodes:{},JustDown:()=>false}}};
+const ctx={document:doc,window:{INVASION_SETTINGS:{adEveryPhases:2,adMinGameplayMs:0},InvasionAds:{available:()=>true,mode:'demo',request:async kind=>{adCalls.push(kind);return {completed:adResult}}},addEventListener(){}},Phaser,localStorage:{getItem(){return null},setItem(){}},location:{hostname:'localhost'},console,Math};
+vm.runInNewContext(read('game.js'),ctx);
+const s=new SceneClass();
+s.init({});s.player=sprite(400,300);s.enemies=group();s.bullets=group();s.hearts=group();s.obstacles=group();s.physics={pause(){s.paused=true},resume(){s.paused=false},moveToObject(){}};s.floatText=()=>{};s.phase='menu';s.begin();
+function shoot(e){s.hitBullet(s.bullets.create(0,0),e)}
+function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i++){s.spawnEnemy(false);const e=s.enemies.getChildren().at(-1);assert.ok(e.active);while(e.active)shoot(e)}assert.equal(s.kills,quota);s.spawnEnemy(true);assert.ok(s.boss?.active);const boss=s.boss;while(boss.active)shoot(boss)}
+(async()=>{
+ assert.equal(s.phase,'running');s.togglePause();assert.equal(s.paused,true);s.togglePause();assert.equal(s.paused,false);
+ winPhase();assert.equal(s.phase,'intermission');await get('primary').click();assert.equal(s.wave,2);assert.equal(adCalls.length,0);
+ winPhase();assert.equal(s.phase,'intermission');adResult=false;await get('primary').click();assert.equal(adCalls.pop(),'interstitial');assert.equal(s.wave,3);
+ s.health=0;s.end(false);await s.tryRevive();assert.equal(s.health,0);assert.equal(s.phase,'ended');assert.equal(s.revived,false);
+ adResult=true;await s.tryRevive();assert.equal(s.health,50);assert.equal(s.revived,true);assert.equal(s.phase,'running');
+ winPhase();await get('primary').click();assert.equal(s.wave,4);winPhase();await get('primary').click();assert.equal(s.wave,5);winPhase();assert.equal(s.phase,'ended');assert.equal(get('overlay-title').textContent,'¡Victoria!');assert.equal(get('reward').hidden,true);
+ console.log('PASS: pausa, cinco fases, jefes, anuncio cancelado, reanimación, victoria.');
+ // Independently test the real adapter with a fake SDK (never contacts the network).
+ const fakeDoc={...doc,head:{append(){}}};const win={INVASION_SETTINGS:{edition:'portal',adMode:'gd',gameId:'test'},gdsdk:{showAd(){return Promise.resolve()}}};
+ vm.runInNewContext(read('ads.js'),{window:win,document:fakeDoc,setTimeout,clearTimeout,setInterval,clearInterval,performance});
+ const event=name=>win.GD_OPTIONS.onEvent({name});
+ assert.equal(win.InvasionAds.available(),false);event('SDK_READY');
+ let p=win.InvasionAds.request('rewarded');event('SDK_GAME_START');assert.equal((await p).completed,false);
+ p=win.InvasionAds.request('rewarded');event('SDK_REWARDED_WATCH_COMPLETE');event('SDK_GAME_START');assert.equal((await p).completed,true);
+ p=win.InvasionAds.request('interstitial');event('AD_ERROR');assert.equal((await p).completed,false);
+ console.log('PASS: SDK simulado, disponibilidad, confirmación de recompensa, error sin bloqueo.');
+})().catch(e=>{console.error(e);process.exitCode=1});

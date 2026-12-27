@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b19">
+<meta name="description" content="Un arcade gratuito de Aprobalo. Sobreviví a la invasión, esquivá obstáculos y derrotá a los cinco jefes.">
+<title>Invasion — Arcade de Aprobalo</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="vendor/phaser.min.js"></script>
+<script defer src="settings.js"></script>
+<script defer src="ads.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="brand"><span class="logo" aria-hidden="true">◈</span><div><strong>INVASION</strong><small>Un arcade de Aprobalo</small></div></div>
+  <div class="header-actions"><button id="pause-btn" class="button outline" type="button" disabled>Pausa</button><a data-external class="coffee" href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">☕ Invitame un café</a></div>
+</header>
+<main class="page">
+  <section class="game-head">
+    <div><div class="eyebrow">ARCADE · SUPERVIVENCIA</div><h1>Resistí la invasión.</h1><p>Eliminá enemigos, esquivá obstáculos y derrotá a los cinco jefes.</p></div>
+    <div class="record"><span>RÉCORD PERSONAL</span><strong id="best">0000</strong></div>
+  </section>
+  <section class="arena" aria-label="Área de juego">
+    <div class="hud">
+      <div class="metric"><span>PUNTOS</span><strong id="score">0000</strong></div>
+      <div class="metric health"><span>SALUD <b id="health-value">100</b></span><div class="health-track" role="progressbar" aria-label="Salud" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-fill"></div></div></div>
+      <div class="metric"><span>FASE</span><strong id="wave">01/05</strong></div>
+      <div class="metric time"><span>TIEMPO</span><strong id="time">00:00</strong></div>
+    </div>
+    <div class="phase-status" id="phase-status" aria-live="polite">Fase 1 · 0/8 enemigos</div>
+    <div class="stage" id="stage">
+      <div class="game-canvas" id="game-canvas"></div>
+      <div class="overlay" id="overlay" role="region" aria-label="Estado del juego">
+        <div class="overlay-panel"><div class="eyebrow" id="overlay-kicker">MISIÓN 01</div><h2 id="overlay-title">Invasion</h2><p id="overlay-description">Cargando el juego…</p><div class="result-grid" id="results" hidden></div><button id="primary" class="button play" type="button" disabled>Preparando…</button><button id="reward" class="button reward" type="button" hidden>Ver anuncio y revivir</button><button id="secondary" class="button outline" type="button" hidden>Volver al inicio</button></div>
+      </div>
+    </div>
+    <div class="touch" id="touch-controls" aria-label="Controles táctiles">
+      <div class="dpad"><button data-key="up" aria-label="Arriba">↑</button><button data-key="left" aria-label="Izquierda">←</button><button data-key="down" aria-label="Abajo">↓</button><button data-key="right" aria-label="Derecha">→</button></div>
+      <button class="fire" data-key="fire" aria-label="Disparar">FUEGO</button>
+    </div>
+    <div class="controls-note"><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover</span><span><kbd>ESPACIO</kbd> Disparar</span><span><kbd>ENTER</kbd> Pausa / continuar</span><span><kbd>ESC</kbd> Volver al menú</span></div>
+  </section>
+  <div class="tips"><div><strong>Cómo jugar</strong><p>Eliminá la cantidad indicada de enemigos y derrotá al jefe de cada fase. Los colores distinguen a los enemigos; los corazones recuperan salud.</p></div><div><strong>Tu objetivo</strong><p>Superá las cinco fases. Podés revivir una vez por partida si completás un anuncio disponible. El récord se guarda localmente.</p></div></div>
+  <footer><span>Invasion · Aprobalo · Conocimiento libre. Impacto real.</span><span id="visits" hidden></span><a data-external href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">Apoyar el proyecto</a></footer>
+  <a id="project-link" data-external hidden target="_blank" rel="noopener noreferrer">Descubrí Guerreros del Olimpo</a>
+</main>
+<noscript>Activá JavaScript para jugar.</noscript>
+<dialog id="ad-dialog" aria-labelledby="ad-title">
+  <div class="ad-panel"><div class="eyebrow">MODO DE PRUEBA · SIN PUBLICIDAD REAL</div>
+  <h2 id="ad-title">Anuncio simulado</h2><p id="ad-description">Este espacio simula una pausa publicitaria.</p>
+  <progress id="ad-progress" value="0" max="3"></progress>
+  <div class="ad-actions"><button class="button" id="ad-complete" disabled>Continuar</button><button class="button outline" id="ad-cancel">Cancelar simulación</button></div></div>
+</dialog>
+</body>
+</html>
