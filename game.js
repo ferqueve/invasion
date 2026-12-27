@@ -10,9 +10,17 @@ const HEROES={
 let selectedHero="aster";
 const TYPES={
  soldier:{hp:1,speed:92,damage:12,points:10,size:49,frame:1,tint:0xffffff},
- bronze:{hp:2,speed:115,damage:17,points:20,size:52,frame:2,tint:0xffffff},
- silver:{hp:3,speed:100,damage:22,points:30,size:55,frame:3,tint:0xffffff}
+ bronze:{hp:2,speed:115,damage:17,points:20,size:52,frame:2,tint:0xffffff,attack:{kind:"single",interval:5000,warning:400,range:300,damage:6,speed:145}},
+ silver:{hp:3,speed:100,damage:22,points:30,size:55,frame:3,tint:0xffffff,attack:{kind:"single",interval:3800,warning:450,range:365,damage:8,speed:165},ranged:true}
 };
+// Pattern, cooldown and damage are balanced independently from contact damage.
+const BOSS_ATTACKS=[
+ {kind:"single",interval:3800,warning:750,range:650,damage:8,speed:145},
+ {kind:"burst",interval:4200,warning:750,range:650,damage:8,speed:155},
+ {kind:"fan",interval:4000,warning:750,range:650,damage:10,speed:160},
+ {kind:"radial",interval:4200,warning:850,range:650,damage:10,speed:155},
+ {kind:"cycle",interval:3600,warning:750,range:700,damage:12,speed:170}
+];
 const PHASES=[
  {name:"La guardia del templo",quota:8,pool:["soldier"],boss:{hp:5,speed:76,damage:20,size:68,frame:4,tint:0xffffff,points:80}},
  {name:"La guardia de bronce",quota:12,pool:["soldier","soldier","bronze"],boss:{hp:8,speed:85,damage:24,size:72,frame:4,tint:0xffd6b0,points:120}},
@@ -78,7 +86,16 @@ class InvasionScene extends Phaser.Scene{
   this.add.rectangle(WIDTH/2,HEIGHT/2,WIDTH,HEIGHT,0x27190b,.12).setDepth(-10);
   this.player=this.physics.add.sprite(WIDTH/2,HEIGHT/2,"warriors",this.hero.frame).setDisplaySize(56,56).setCollideWorldBounds(true).setDepth(3);
   this.player.body.setSize(this.player.width*.53,this.player.height*.64,true);
-  this.enemies=this.physics.add.group();this.bullets=this.physics.add.group();this.hearts=this.physics.add.group();this.obstacles=this.physics.add.staticGroup();
+  this.enemies=this.physics.add.group();this.bullets=this.physics.add.group();this.enemyBullets=this.physics.add.group();this.hearts=this.physics.add.group();this.obstacles=this.physics.add.staticGroup();
+  // A distinct purple/white energy orb so hostile shots cannot be confused with Nerea's red energy.
+  if(!this.textures.exists("hostile-energy")){
+   const art=this.add.graphics();
+   art.fillStyle(0x24132c,1).fillCircle(16,16,15);
+   art.fillStyle(0xff44d6,1).fillCircle(16,16,12);
+   art.fillStyle(0xffc2fa,1).fillCircle(16,16,8);
+   art.fillStyle(0xffffff,1).fillCircle(16,16,4);
+   art.generateTexture("hostile-energy",32,32);art.destroy();
+  }
   this.placeObstacles();
   this.cursors=this.input.keyboard.createCursorKeys();
   const keys=Phaser.Input.Keyboard.KeyCodes;
@@ -87,10 +104,12 @@ class InvasionScene extends Phaser.Scene{
   this.physics.add.overlap(this.player,this.enemies,this.hitEnemy,null,this);
   this.physics.add.overlap(this.bullets,this.enemies,this.hitBullet,null,this);
   this.physics.add.overlap(this.bullets,this.obstacles,bullet=>bullet.destroy(),null,this);
+  this.physics.add.overlap(this.enemyBullets,this.obstacles,bullet=>bullet.destroy(),null,this);
+  this.physics.add.overlap(this.player,this.enemyBullets,this.hitEnemyBullet,null,this);
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
   syncHud(this);
   this.phase="menu";this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
-  setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo. Superá cinco fases y vencé a sus guardianes.","Jugar");
+  setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo. Superá cinco fases. Esquivá la energía violeta de los enemigos.","Jugar");
   $("hero-selector").hidden=false;
   primary.onclick=()=>this.begin();
   if(this.autostart)this.begin();
@@ -133,8 +152,78 @@ class InvasionScene extends Phaser.Scene{
   const e=this.enemies.create(x,y,"warriors",type.frame).setDisplaySize(type.size,type.size).setDepth(2).setTint(type.tint);
   e.body.setSize(e.width*.56,e.height*.72,true);
   e.hp=e.maxHp=type.hp;e.speed=type.speed+(boss?0:(this.wave-1)*5);e.damage=type.damage;e.points=type.points;e.isBoss=boss;
+  e.attack=boss?BOSS_ATTACKS[this.wave-1]:type.attack;
+  e.ranged=Boolean(type.ranged);
+  e.baseTint=type.tint;
+  e.nextAttack=this.elapsed+(boss?2200:Phaser.Math.Between(1800,3600));
+  e.chargeUntil=null;e.burstRemaining=0;e.patternIndex=0;
   if(boss){this.boss=e;this.floatText(x,y,"¡JEFE!","#ffdc72")}
   this.physics.moveToObject(e,this.player,e.speed);
+ }
+ // Silver fighters prefer distance; charged guardians hold still before releasing energy.
+ steerEnemy(e){
+  if(!e.active)return;
+  if(e.isBoss&&(e.chargeUntil!==null||e.burstRemaining>0)){e.body.setVelocity(0);return}
+  if(e.ranged){
+   const dx=this.player.x-e.x,dy=this.player.y-e.y,d=Math.hypot(dx,dy);
+   if(d>260){this.physics.moveToObject(e,this.player,e.speed);return}
+   if(d>0&&d<145){e.body.setVelocity(-dx/d*e.speed*.75,-dy/d*e.speed*.75);return}
+   e.body.setVelocity(0);return;
+  }
+  this.physics.moveToObject(e,this.player,e.speed);
+ }
+ fireHostile(e,angle){
+  if(this.phase!=="running"||!e.active||this.enemyBullets.countActive(true)>=80)return;
+  const dx=Math.cos(angle),dy=Math.sin(angle),offset=18;
+  const b=this.enemyBullets.create(e.x+dx*offset,e.y+dy*offset,"hostile-energy").setDisplaySize(24,24).setDepth(4);
+  b.body.setCircle(10,6,6);b.body.setVelocity(dx*e.attack.speed,dy*e.attack.speed);
+  b.born=this.elapsed;b.damage=e.attack.damage;
+ }
+ updateEnemyAttack(e){
+  if(this.phase!=="running"||!e.active||!e.attack)return;
+  const now=this.elapsed,a=e.attack;
+  if(e.burstRemaining>0){
+   if(now>=e.nextBurst){
+    this.fireHostile(e,e.chargeAngle);e.burstRemaining--;e.nextBurst=now+200;
+    if(e.burstRemaining===0)e.nextAttack=now+a.interval;
+   }
+   return;
+  }
+  if(e.chargeUntil!==null){
+   if(now<e.chargeUntil)return;
+   e.chargeUntil=null;e.setTint(e.baseTint);
+   const angle=e.chargeAngle,pattern=e.chargedPattern;
+   if(pattern==="radial"){
+    for(let i=0;i<8;i++)this.fireHostile(e,angle+i*Math.PI/4);
+   }else if(pattern==="fan"){
+    for(let i=-2;i<=2;i++)this.fireHostile(e,angle+i*.22);
+   }else if(pattern==="burst"){
+    this.fireHostile(e,angle);e.burstRemaining=2;e.nextBurst=now+200;
+   }else this.fireHostile(e,angle);
+   e.nextAttack=now+a.interval;
+   return;
+  }
+  if(now<e.nextAttack)return;
+  const dx=this.player.x-e.x,dy=this.player.y-e.y;
+  if(Math.hypot(dx,dy)>a.range)return;
+  // Lock the direction at the beginning of the warning, giving time to dodge.
+  e.chargeAngle=Math.atan2(dy,dx);
+  e.chargedPattern=a.kind==="cycle"?["fan","radial","burst"][e.patternIndex++%3]:a.kind;
+  e.chargeUntil=now+a.warning;e.setTint(0xff92df);
+  if(e.isBoss){
+   e.body.setVelocity(0);
+   const label={single:"¡ENERGÍA!",burst:"¡RÁFAGA!",fan:"¡ABANICO!",radial:"¡RADIAL!"}[e.chargedPattern];
+   this.floatText(e.x,e.y,label,"#ffc0f3");
+  }
+ }
+ hitEnemyBullet(player,bullet){
+  if(this.phase!=="running"||!bullet.active)return;
+  bullet.destroy();
+  if(this.elapsed<this.invulnerableUntil)return;
+  this.invulnerableUntil=this.elapsed+850;
+  this.health=Math.max(0,this.health-bullet.damage);
+  syncHud(this);this.floatText(player.x,player.y,"−"+bullet.damage,"#ff92df");
+  if(this.health===0)this.end(false);
  }
  spawnHeart(){
   if(this.hearts.countActive(true)>=4)return;
@@ -183,7 +272,7 @@ class InvasionScene extends Phaser.Scene{
  }
  completePhase(){
   if(this.phase!=="running")return;
-  this.phase="intermission";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.disabled=true;
+  this.phase="intermission";this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.disabled=true;
   const next=PHASES[this.wave];
   const every=Math.max(1,Number(settings.adEveryPhases)||2);
   const eligible=this.wave%every===0&&this.elapsed-this.lastAd>=Math.max(0,Number(settings.adMinGameplayMs ?? 60000))&&ad?.available();
@@ -200,7 +289,7 @@ class InvasionScene extends Phaser.Scene{
  }
  nextPhase(){
   if(!["intermission","ad"].includes(this.phase))return;
-  this.enemies.clear(true,true);this.bullets.clear(true,true);this.hearts.clear(true,true);
+  this.enemies.clear(true,true);this.bullets.clear(true,true);this.enemyBullets.clear(true,true);this.hearts.clear(true,true);
   this.wave++;this.kills=0;this.boss=null;this.bossDefeated=false;this.health=Math.min(100,this.health+15);
   this.player.body.reset(WIDTH/2,HEIGHT/2);this.invulnerableUntil=this.elapsed+1000;
   this.nextEnemy=this.elapsed+950;this.nextHeart=this.elapsed+7000;this.nextShot=this.elapsed;
@@ -218,7 +307,9 @@ class InvasionScene extends Phaser.Scene{
   for(const e of this.enemies.getChildren().slice())if(e.active&&Phaser.Math.Distance.Between(e.x,e.y,this.player.x,this.player.y)<120){
    if(e.isBoss){e.setPosition(30,30);e.body.updateFromGameObject()}else e.destroy();
   }
-  this.bullets.clear(true,true);this.nextEnemy=this.elapsed+1200;this.lastAd=this.elapsed;
+  this.bullets.clear(true,true);this.enemyBullets.clear(true,true);
+  for(const e of this.enemies.getChildren())if(e.active){e.chargeUntil=null;e.burstRemaining=0;e.nextAttack=this.elapsed+2500;e.setTint(e.baseTint??0xffffff)}
+  this.nextEnemy=this.elapsed+1200;this.lastAd=this.elapsed;
   this.phase="running";clearTouch();this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;syncHud(this);this.checkPhaseClear();
  }
  collectHeart(player,heart){if(this.phase!=="running"||!heart.active)return;heart.destroy();this.health=Math.min(100,this.health+20);syncHud(this);this.floatText(player.x,player.y,"+20","#d3ef99")}
@@ -227,7 +318,7 @@ class InvasionScene extends Phaser.Scene{
   this.tweens.add({targets:t,y:y-55,alpha:0,duration:650,onComplete:()=>t.destroy()});
  }
  end(victory){
-  if(this.finished)return;this.finished=true;this.phase="ended";this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  if(this.finished)return;this.finished=true;this.phase="ended";this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
   if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive()}
@@ -251,7 +342,9 @@ class InvasionScene extends Phaser.Scene{
    this.nextEnemy=this.elapsed+Math.max(480,1100-(this.wave-1)*125);
   }
   if(this.elapsed>=this.nextHeart){this.spawnHeart();this.nextHeart=this.elapsed+10000}
-  if(this.elapsed-this.lastSteer>=200){for(const e of this.enemies.getChildren())if(e.active)this.physics.moveToObject(e,this.player,e.speed);this.lastSteer=this.elapsed}
+  for(const e of this.enemies.getChildren())if(e.active)this.updateEnemyAttack(e);
+  if(this.elapsed-this.lastSteer>=200){for(const e of this.enemies.getChildren())this.steerEnemy(e);this.lastSteer=this.elapsed}
+  for(const b of this.enemyBullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>5000))b.destroy();
   for(const b of this.bullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>2300))b.destroy();
   syncHud(this);this.checkPhaseClear();
  }
