@@ -142,8 +142,23 @@ class InvasionScene extends Phaser.Scene{
     this.hearts.create(x,y,"props",4).setDisplaySize(34,34).setDepth(2);return}
  }
  shoot(){
-  const b=this.bullets.create(this.player.x+this.aim.x*20,this.player.y+this.aim.y*20,"props",this.hero.projectile).setDisplaySize(22,22).setDepth(4);
-  b.born=this.elapsed;b.body.setVelocity(this.aim.x*445,this.aim.y*445);this.nextShot=this.elapsed+this.hero.cooldown;
+  // Find the closest living enemy from the player's current position.
+  const px=this.player.x,py=this.player.y;
+  let target=null,nearestSquared=Infinity;
+  for(const e of this.enemies.getChildren()){
+   if(!e.active)continue;
+   const dx=e.x-px,dy=e.y-py,d2=dx*dx+dy*dy;
+   if(d2<nearestSquared){target=e;nearestSquared=d2}
+  }
+  // Aim independently of movement. Without a target, wait instead of firing blindly.
+  if(!target){this.nextShot=this.elapsed+50;return}
+  const distance=Math.sqrt(nearestSquared);
+  const dx=distance>0?(target.x-px)/distance:this.aim.x;
+  const dy=distance>0?(target.y-py)/distance:this.aim.y;
+  // At very short range, don't spawn beyond the target.
+  const offset=Math.min(20,distance*.5);
+  const b=this.bullets.create(px+dx*offset,py+dy*offset,"props",this.hero.projectile).setDisplaySize(22,22).setDepth(4);
+  b.born=this.elapsed;b.body.setVelocity(dx*445,dy*445);this.nextShot=this.elapsed+this.hero.cooldown;
  }
  hitEnemy(player,enemy){
   if(this.phase!=="running"||!enemy.active||this.elapsed<this.invulnerableUntil)return;
