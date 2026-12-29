@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.3
+# Guerreros del Olimpo: Invasión — 2.4
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -86,3 +86,16 @@ Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser,
 - Revisar el aviso de privacidad del portal principal para incluir el ranking público y el tratamiento de datos de Cloudflare antes de promover el servicio.
 - Prueba de JavaScript sin red: `node tests/ranking.cjs`. Verificar en el dominio real una partida con alias (ganar o perder definitivamente), otra sin alias y una con reanimación. El ranking local muestra un aviso: el Worker no admite el origen localhost.
 - Esta actualización sustituye solo los archivos incluidos. No modificar CNAME, img, vendor ni ads.js. Mantener las configuraciones propias que hayan cambiado desde la versión base.
+
+
+## Presencia en tiempo real (2.4)
+
+- `presenceEndpoint` apunta al POST /invasion/heartbeat del Worker. Solamente se habilita en el dominio de producción y la edición propia.
+- Contamos sesiones aproximadas, no personas identificadas. Se usa un UUID aleatorio por pestaña, conservado en sessionStorage durante recargas. No se envía alias ni puntaje. Las pestañas clonadas pueden compartir sessionStorage; el contador no es un indicador exacto de usuarios únicos.
+- Heartbeat cada 60 segundos mientras la página está visible; cambio de estado con separación mínima de 5 segundos. El estado "En partida" incluye pausa, transiciones y anuncios entre fases; menú incluye pantalla final. Una reanimación exitosa vuelve a En partida.
+- La pestaña oculta deja de enviar y retoma al hacerse visible. Las sesiones expiran en la API después de 120 segundos y las antiguas se eliminan con nuevos heartbeats. No se necesita una petición al cerrar la página.
+- Una caída de la API muestra rayas y un mensaje de falta de datos; el juego y ranking son independientes. No se simulan cantidades ni se bloquea la partida.
+- Requiere la tabla presence y los endpoints del Worker ya configurados. Revisar el aviso de privacidad del dominio principal para indicar la presencia y el almacenamiento de identificadores anónimos de sesión.
+- El contador puede recibir sesiones falsas: no usarlo como medida de facturación, usuarios únicos o competiciones con premios. La API pública todavía requiere protección contra abuso.
+- Prueba de presencia sin red: `node tests/presence.cjs`. Validar en producción con dos pestañas independientes, comenzar una partida en una de ellas y constatar la expiración tras cerrar/ocultar una pestaña durante dos minutos.
+- Esta actualización conserva ranking.js, ads.js, CNAME y todos los recursos existentes.
