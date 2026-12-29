@@ -29,6 +29,7 @@ const PHASES=[
  {name:"La defensa del Olimpo",quota:22,pool:["soldier","bronze","silver","silver"],boss:{hp:18,speed:112,damage:36,size:86,frame:4,tint:0xffbf70,points:300}}
 ];
 const ad=window.InvasionAds;
+const ranking=window.InvasionRanking;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -72,7 +73,7 @@ function rememberBest(score){if(score>best){best=score;try{localStorage.setItem(
 if(typeof Phaser==="undefined"){setOverlay("NO DISPONIBLE","No se pudo cargar Phaser","Comprobá tu conexión y volvé a cargar la página.","Recargar");primary.onclick=()=>location.reload();return}
 class InvasionScene extends Phaser.Scene{
  constructor(){super({key:"invasion"})}
- init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;}
+ init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;}
  preload(){
    this.load.image("temple","img/temple.png");
    this.load.spritesheet("warriors","img/warriors.png",{frameWidth:512,frameHeight:512});
@@ -108,7 +109,7 @@ class InvasionScene extends Phaser.Scene{
   this.physics.add.overlap(this.player,this.enemyBullets,this.hitEnemyBullet,null,this);
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
   syncHud(this);
-  this.phase="menu";this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  this.phase="menu";ranking?.openMenu();this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo. Superá cinco fases. Esquivá la energía violeta de los enemigos.","Jugar");
   $("hero-selector").hidden=false;
   primary.onclick=()=>this.begin();
@@ -133,14 +134,14 @@ class InvasionScene extends Phaser.Scene{
   this.player.body.setSize(this.player.width*.53,this.player.height*.64,true);
  }
  begin(){
-  if(this.phase!=="menu")return;$("hero-selector").hidden=true;clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;pauseBtn.textContent="Pausa";syncHud(this);
+  if(this.phase!=="menu")return;const alias=ranking?ranking.begin(): "";if(alias===null)return;this.rankingAlias=alias;$("hero-selector").hidden=true;clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;pauseBtn.textContent="Pausa";syncHud(this);
  }
  togglePause(){
   if(this.phase==="running"){this.phase="paused";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.textContent="Continuar";setOverlay("EN PAUSA","Pausa","La partida está detenida. Continuá cuando quieras.","Continuar","Volver al menú");primary.onclick=()=>this.togglePause();secondary.onclick=()=>this.toMenu()}
   else if(this.phase==="paused"){clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.textContent="Pausa"}
  }
- toMenu(){if(this.phase==="ad")return;clearTouch();this.scene.restart({autostart:false})}
- retry(){if(this.phase==="ad")return;clearTouch();this.scene.restart({autostart:true})}
+ toMenu(){if(this.phase==="ad")return;if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:false})}
+ retry(){if(this.phase==="ad")return;if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:true})}
  spawnEnemy(boss=false){
   if(this.bossDefeated||(boss&&this.boss?.active))return;
   const side=Phaser.Math.Between(0,3);let x,y;
@@ -301,8 +302,8 @@ class InvasionScene extends Phaser.Scene{
   const result=await ad.request("rewarded");
   if(!result.completed){this.phase="ended";reward.disabled=false;primary.disabled=false;secondary.hidden=false;
    $("overlay-description").textContent="No se completó el anuncio. Podés volver a intentarlo o empezar otra partida.";
-   reward.hidden=!ad.available();return}
-  this.revived=true;this.finished=false;this.health=50;this.invulnerableUntil=this.elapsed+2500;
+   reward.hidden=!ad.available();if(reward.hidden)this.publishFinalScore();return}
+  ranking?.resumed();this.revived=true;this.finished=false;this.health=50;this.invulnerableUntil=this.elapsed+2500;
   this.player.body.reset(WIDTH/2,HEIGHT/2);this.player.body.setVelocity(0);
   for(const e of this.enemies.getChildren().slice())if(e.active&&Phaser.Math.Distance.Between(e.x,e.y,this.player.x,this.player.y)<120){
    if(e.isBoss){e.setPosition(30,30);e.body.updateFromGameObject()}else e.destroy();
@@ -317,14 +318,20 @@ class InvasionScene extends Phaser.Scene{
   const t=this.add.text(x,y-18,word,{fontFamily:"Arial",fontSize:"23px",fontStyle:"bold",color,stroke:"#0b170d",strokeThickness:4}).setOrigin(.5).setDepth(5);
   this.tweens.add({targets:t,y:y-55,alpha:0,duration:650,onComplete:()=>t.destroy()});
  }
+ publishFinalScore(){
+  if(!this.finished||this.rankingSent)return;
+  this.rankingSent=true;
+  ranking?.submit({player:this.rankingAlias,character:this.hero.name,score:this.score,level:this.wave});
+ }
  end(victory){
   if(this.finished)return;this.finished=true;this.phase="ended";this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
-  if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive()}
+  if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive();ranking?.pendingRevival(this.rankingAlias);if(this.rankingAlias)$("overlay-description").textContent+=" Si no revivís, tu puntaje se publicará al volver al menú o jugar de nuevo."}
+  else this.publishFinalScore();
  }
  update(_time,delta){
-  if(!this.keys||this.phase==="ad")return;
+  if(!this.keys||this.phase==="ad"||document.activeElement?.id==="ranking-alias")return;
   if(Phaser.Input.Keyboard.JustDown(this.keys.esc)){if(this.phase!=="menu"&&this.phase!=="error")this.toMenu();return}
   if(Phaser.Input.Keyboard.JustDown(this.keys.enter)&&document.activeElement?.tagName!=="BUTTON"){
    if(this.phase==="menu")this.begin();else if(this.phase==="ended")this.retry();else if(this.phase==="intermission")primary.click();else this.togglePause();
@@ -359,3 +366,4 @@ if(settings.edition!=="portal"&&location.hostname===settings.productionHost&&/^h
  if(settings.showPublicCounter)fetch(endpoint.replace(/\/count$/,"/counter/TOTAL.json"),{credentials:"omit"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(typeof data.count==="string"||typeof data.count==="number"){$("visits").textContent="Visitas registradas: "+data.count;$("visits").hidden=false}}).catch(()=>{});
 }
 })();
+

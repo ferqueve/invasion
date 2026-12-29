@@ -8,5 +8,7 @@ window.INVASION_SETTINGS = Object.freeze({
   projectUrl: "https://guerrerosdelolimpo.com",
   productionHost: "invasion.guerrerosdelolimpo.com",
   goatcounterEndpoint: "",
-  showPublicCounter: true
+  showPublicCounter: true,
+  rankingEndpoint: "https://olimpo-api.ferqueve.workers.dev/invasion/scores"
 });
+

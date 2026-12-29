@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.2
+# Guerreros del Olimpo: Invasión — 2.3
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -13,7 +13,7 @@ python -m http.server 8000
 Visitar http://localhost:8000. Phaser y todos los recursos necesarios están incluidos. No se necesita instalar npm, disponer de un backend ni conectarse a un CDN.
 
 - Flechas / WASD: movimiento.
-- Espacio: lanzar un ataque de energía en la última dirección.
+- Espacio: lanzar energía al enemigo más cercano; si no hay enemigos, usa la última dirección.
 - Enter: iniciar, pausar, continuar o avanzar.
 - Escape: volver al menú.
 - Móvil: cruceta y botón ENERGÍA.
@@ -72,3 +72,17 @@ Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistr
 ## Validación y próximos pasos
 
 Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser, DOM y SDK, sin red). Validar también con una partida real en el navegador y en móvil. El nivel de dificultad, las animaciones, los mapas adicionales, las traducciones y los anuncios reales quedan pendientes.
+
+
+## Ranking global (2.3)
+
+- `rankingEndpoint` en settings.js apunta al Worker de Cloudflare de Invasión. El ranking se habilita exclusivamente en el hostname de producción y la edición propia.
+- El alias público es opcional; un alias vacío significa partida privada sin envío. Se conserva en localStorage. Se informa al jugador que el alias y los resultados son públicos.
+- Tras victoria, derrota definitiva o salir de una derrota sin usar la reanimación disponible, se envía una sola solicitud POST por partida. Abandonar una partida todavía en curso no registra puntajes.
+- Si el jugador dispone de una reanimación, la primera derrota no es definitiva; se espera su decisión. Cerrar la pestaña en ese punto no publica. Una reanimación exitosa conserva el mismo intento.
+- Las consultas y envíos expiran a los seis segundos y no bloquean ni interrumpen el juego. No se realizan reintentos automáticos de POST para evitar duplicados si el servidor aceptó el registro antes de un timeout.
+- El récord local conserva su clave anterior. Los nombres y otros valores remotos se renderizan con textContent.
+- El Worker debe permitir el origen de producción mediante CORS. CORS no autentica usuarios ni evita manipular puntajes. No ofrecer premios ni competición con dinero sin validaciones de partida en servidor, control de abuso y moderación. No usar nombres reales.
+- Revisar el aviso de privacidad del portal principal para incluir el ranking público y el tratamiento de datos de Cloudflare antes de promover el servicio.
+- Prueba de JavaScript sin red: `node tests/ranking.cjs`. Verificar en el dominio real una partida con alias (ganar o perder definitivamente), otra sin alias y una con reanimación. El ranking local muestra un aviso: el Worker no admite el origen localhost.
+- Esta actualización sustituye solo los archivos incluidos. No modificar CNAME, img, vendor ni ads.js. Mantener las configuraciones propias que hayan cambiado desde la versión base.

@@ -7,11 +7,12 @@
 <meta name="description" content="Guerreros del Olimpo: Invasión. Elegí tu guerrero y defendé los templos de las cinco oleadas.">
 <title>Guerreros del Olimpo: Invasión</title>
 <link rel="icon" type="image/png" sizes="256x256" href="img/logo.png">
-<link rel="stylesheet" href="styles.css?v=2.2.1">
+<link rel="stylesheet" href="styles.css?v=2.3.0">
 <script defer src="vendor/phaser.min.js"></script>
-<script defer src="settings.js"></script>
+<script defer src="settings.js?v=2.3.0"></script>
 <script defer src="ads.js?v=2.2.1"></script>
-<script defer src="game.js"></script>
+<script defer src="ranking.js?v=2.3.0"></script>
+<script defer src="game.js?v=2.3.0"></script>
 <script async
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2134972300179609"
     crossorigin="anonymous">
@@ -27,6 +28,15 @@
   <section class="game-head">
     <div><div class="eyebrow">ARCADE · SUPERVIVENCIA</div><h1>Defendé el Olimpo.</h1><p>Elegí tu guerrero, dominá tu energía y resistí las cinco fases.</p></div>
     <div class="record"><span>RÉCORD PERSONAL</span><strong id="best">0000</strong></div>
+  </section>
+  <section id="ranking-profile" class="ranking-profile" aria-label="Perfil para el ranking" hidden>
+    <div class="ranking-profile-field">
+      <label for="ranking-alias">Alias público <span>(opcional)</span></label>
+      <input id="ranking-alias" type="text" maxlength="24" placeholder="Tu nombre de guerrero" autocomplete="off" spellcheck="false" aria-describedby="ranking-hint">
+      <small id="ranking-hint">2–24 letras, números, espacios, guiones o guiones bajos. Si lo dejás vacío, jugás sin publicar tu puntaje. Usá un seudónimo, no tu nombre real.</small>
+    </div>
+    <a href="#global-ranking" class="button outline ranking-link">Ver ranking ↓</a>
+    <p id="ranking-submit-status" class="ranking-status" role="status" aria-live="polite" hidden></p>
   </section>
   <section class="arena" aria-label="Área de juego">
     <div class="hud">
@@ -51,6 +61,20 @@
     </div>
     <div class="controls-note"><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover</span><span><kbd>ESPACIO</kbd> Lanzar energía</span><span><kbd>ENTER</kbd> Pausa / continuar</span><span><kbd>ESC</kbd> Volver al menú</span></div>
   </section>
+  <section id="global-ranking" class="ranking-panel" aria-labelledby="ranking-title" hidden>
+    <div class="ranking-heading">
+      <div><h2 id="ranking-title">Salón de la fama</h2><p>Los 10 mejores puntajes globales de Invasión.</p></div>
+      <button id="ranking-refresh" class="button outline" type="button">Actualizar</button>
+    </div>
+    <p id="ranking-load-status" class="ranking-status" role="status" aria-live="polite">Cargando ranking…</p>
+    <div class="ranking-table-wrap">
+      <table id="ranking-table" hidden>
+        <thead><tr><th scope="col">#</th><th scope="col">Guerrero</th><th scope="col">Personaje</th><th scope="col">Fase</th><th scope="col">Puntos</th></tr></thead>
+        <tbody id="ranking-rows"></tbody>
+      </table>
+    </div>
+    <p class="ranking-privacy">Al jugar con un alias, autorizás publicar el alias, personaje, fase y puntaje al finalizar la partida. Usá un seudónimo; no ingreses datos personales. El alias se recuerda en este navegador. <a href="https://guerrerosdelolimpo.com/privacidad.html" data-external>Privacidad del proyecto</a>.</p>
+  </section>
   <div class="tips"><div><strong>Cómo jugar</strong><p>Eliminá la cantidad indicada de enemigos y derrotá al jefe de cada fase. Soldados y élites poseen distinta resistencia. Los cristales verdes recuperan salud.</p></div><div><strong>Tu objetivo</strong><p>Superá las cinco fases. Podés revivir una vez por partida si completás un anuncio disponible. El récord se guarda localmente.</p></div></div>
   <footer><span>Guerreros del Olimpo: Invasión · DisenoIT</span><span id="visits" hidden></span><a data-external href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">Apoyar el proyecto</a></footer>
   <a id="project-link" data-external hidden target="_blank" rel="noopener noreferrer">Continuá tu aventura en Guerreros del Olimpo</a>
@@ -64,3 +88,4 @@
 </dialog>
 </body>
 </html>
+
