@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.4
+# Guerreros del Olimpo: Invasión — 2.5
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -13,7 +13,7 @@ python -m http.server 8000
 Visitar http://localhost:8000. Phaser y todos los recursos necesarios están incluidos. No se necesita instalar npm, disponer de un backend ni conectarse a un CDN.
 
 - Flechas / WASD: movimiento.
-- Espacio: lanzar energía al enemigo más cercano; si no hay enemigos, usa la última dirección.
+- Espacio: lanzar energía al enemigo más cercano; si no hay enemigos, espera sin disparar.
 - Enter: iniciar, pausar, continuar o avanzar.
 - Escape: volver al menú.
 - Móvil: cruceta y botón ENERGÍA.
@@ -33,6 +33,21 @@ En la pantalla inicial se puede elegir entre **Aster** (más rápido, energía a
 | La defensa del Olimpo | 22 | Los tres | 18 |
 
 Cada categoría usa un sprite diferente. Soldados, bronce y plata tienen 1, 2 y 3 puntos de vida, respectivamente. El jefe dorado tiene cinco variantes de dificultad y comparte el mismo arte, con ligeras variaciones cromáticas. Como en la versión anterior, los jefes pueden atravesar obstáculos para evitar quedar atrapados. Los disparos no atraviesan obstáculos. Una única arena de templo sirve como escenario del prototipo; no se prometen cinco mapas distintos.
+
+## Animaciones de personajes (2.5)
+
+Los seis personajes conservan sus imágenes originales. `motion.js` genera en memoria un atlas de 126 fotogramas a partir de `img/warriors.png`: reposo (4), marcha (6), ataque (4), daño (3) y carga de energía (4) por personaje. Son poses derivadas por deformación controlada y desplazamientos del arte, no dibujos nuevos de cada postura.
+
+La orientación horizontal se ajusta al desplazamiento y al disparo. Las animaciones usan el tiempo de juego, por lo que se congelan durante las pausas y anuncios. La generación del atlas tiene una alternativa automática con los sprites estáticos si no es posible crear la textura. No cambia atributos, velocidad, dimensiones de colisión, patrones de ataque, puntajes ni servicios externos.
+
+Pruebas lógicas (Node.js):
+
+```powershell
+node tests/motion.cjs
+node tests/smoke.cjs
+node tests/ranking.cjs
+node tests/presence.cjs
+```
 
 ## Recursos gráficos
 

@@ -1,0 +1,26 @@
+INVASIÓN 2.5 — Actualización de animaciones
+===========================================
+
+1. Hacé una copia de seguridad de tu proyecto o trabajá en una rama nueva.
+2. Descomprimí este ZIP en la raíz del repositorio invasion (donde está index.html)
+   y aceptá reemplazar únicamente los archivos de esta actualización.
+3. Conservá las carpetas img y vendor y los archivos CNAME, settings.js, ads.js,
+   ranking.js, presence.js y styles.css. No están incluidos porque no cambiaron.
+4. Probá en local:
+      python -m http.server 8000
+   Abrí http://localhost:8000 y probá Aster, Nerea, enemigos, disparo y pausa.
+5. Si todo se ve bien, subí los cambios:
+      git add game.js index.html motion.js README.md tests/motion.cjs tests/smoke.cjs
+      git commit -m "feat: animaciones de guerreros y enemigos"
+      git push
+
+El atlas de 126 fotogramas se genera en tiempo de ejecución desde warriors.png;
+no requiere nuevos PNG. La versión 2.5 incluye fotogramas de reposo, marcha,
+ataque, daño y carga. Son deformaciones animadas del arte existente, no poses
+nuevas ilustradas de forma independiente. Si falla la creación del atlas se
+usan automáticamente los sprites estáticos.
+
+Pruebas lógicas Node aprobadas: motion, smoke, ranking, presence. La generación
+del atlas también fue inspeccionada con un canvas local de 126 frames. No se
+pudo ejecutar una prueba integrada en Chromium en este entorno; probá la
+visualización en tu navegador antes del despliegue.

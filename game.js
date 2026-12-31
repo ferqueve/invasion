@@ -31,6 +31,7 @@ const PHASES=[
 const ad=window.InvasionAds;
 const ranking=window.InvasionRanking;
 const presence=window.InvasionPresence;
+const motion=window.InvasionMotion;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -86,7 +87,9 @@ class InvasionScene extends Phaser.Scene{
   if(this.failedAsset){this.phase="error";setOverlay("ERROR DE RECURSOS","Faltan gráficos","No se pudo cargar: "+this.failedAsset+". Verificá la carpeta img.","Recargar");primary.onclick=()=>location.reload();return}
   this.add.image(WIDTH/2,HEIGHT/2,"temple").setDisplaySize(WIDTH,HEIGHT).setDepth(-20);
   this.add.rectangle(WIDTH/2,HEIGHT/2,WIDTH,HEIGHT,0x27190b,.12).setDepth(-10);
-  this.player=this.physics.add.sprite(WIDTH/2,HEIGHT/2,"warriors",this.hero.frame).setDisplaySize(56,56).setCollideWorldBounds(true).setDepth(3);
+  this.motionReady=Boolean(motion?.install(this));
+  this.player=this.physics.add.sprite(WIDTH/2,HEIGHT/2,this.warriorTexture(),this.warriorFrame(this.hero.frame)).setDisplaySize(56,56).setCollideWorldBounds(true).setDepth(3);
+  this.resetMotion(this.player,this.hero.frame);
   this.player.body.setSize(this.player.width*.53,this.player.height*.64,true);
   this.enemies=this.physics.add.group();this.bullets=this.physics.add.group();this.enemyBullets=this.physics.add.group();this.hearts=this.physics.add.group();this.obstacles=this.physics.add.staticGroup();
   // A distinct purple/white energy orb so hostile shots cannot be confused with Nerea's red energy.
@@ -129,9 +132,23 @@ class InvasionScene extends Phaser.Scene{
    this.obstacles.create(p.x,p.y,"props",frame).setDisplaySize(frame===2?66:58,frame===2?66:58).refreshBody().setDepth(1);
   }
  }
+ warriorTexture(){return this.motionReady?motion.KEY:"warriors"}
+ warriorFrame(id){return this.motionReady?motion.frame(id,"idle",0):id}
+ resetMotion(sprite,id){if(this.motionReady)motion.reset(sprite,id,this.elapsed)}
+ animateWarriors(dx,dy){
+  if(!this.motionReady)return;
+  motion.tick(this.player,this.elapsed,Boolean(dx||dy),dx);
+  for(const e of this.enemies.getChildren()){
+   if(!e.active)continue;
+   const v=e.body.velocity;
+   const charging=e.chargeUntil!==null;
+   motion.tick(e,this.elapsed,Math.hypot(v.x,v.y)>1,charging?Math.cos(e.chargeAngle):v.x,charging);
+  }
+ }
  chooseHero(){
   this.hero=HEROES[selectedHero];
-  this.player.setTexture("warriors",this.hero.frame).setDisplaySize(56,56);
+  this.player.setTexture(this.warriorTexture(),this.warriorFrame(this.hero.frame)).setDisplaySize(56,56);
+  this.resetMotion(this.player,this.hero.frame);
   this.player.body.setSize(this.player.width*.53,this.player.height*.64,true);
  }
  begin(){
@@ -151,7 +168,8 @@ class InvasionScene extends Phaser.Scene{
   if(this.obstacles.getChildren().some(o=>Phaser.Math.Distance.Between(x,y,o.x,o.y)<(boss?80:43)))return;
   if(this.enemies.countActive(true)>=30)return;
   const config=PHASES[this.wave-1],type=boss?config.boss:TYPES[config.pool[Phaser.Math.Between(0,config.pool.length-1)]];
-  const e=this.enemies.create(x,y,"warriors",type.frame).setDisplaySize(type.size,type.size).setDepth(2).setTint(type.tint);
+  const e=this.enemies.create(x,y,this.warriorTexture(),this.warriorFrame(type.frame)).setDisplaySize(type.size,type.size).setDepth(2).setTint(type.tint);
+  this.resetMotion(e,type.frame);
   e.body.setSize(e.width*.56,e.height*.72,true);
   e.hp=e.maxHp=type.hp;e.speed=type.speed+(boss?0:(this.wave-1)*5);e.damage=type.damage;e.points=type.points;e.isBoss=boss;
   e.attack=boss?BOSS_ATTACKS[this.wave-1]:type.attack;
@@ -180,6 +198,7 @@ class InvasionScene extends Phaser.Scene{
   const b=this.enemyBullets.create(e.x+dx*offset,e.y+dy*offset,"hostile-energy").setDisplaySize(24,24).setDepth(4);
   b.body.setCircle(10,6,6);b.body.setVelocity(dx*e.attack.speed,dy*e.attack.speed);
   b.born=this.elapsed;b.damage=e.attack.damage;
+  if(this.motionReady)motion.attack(e,this.elapsed,dx);
  }
  updateEnemyAttack(e){
   if(this.phase!=="running"||!e.active||!e.attack)return;
@@ -224,6 +243,7 @@ class InvasionScene extends Phaser.Scene{
   if(this.elapsed<this.invulnerableUntil)return;
   this.invulnerableUntil=this.elapsed+850;
   this.health=Math.max(0,this.health-bullet.damage);
+  if(this.motionReady)motion.hurt(player,this.elapsed);
   syncHud(this);this.floatText(player.x,player.y,"−"+bullet.damage,"#ff92df");
   if(this.health===0)this.end(false);
  }
@@ -251,18 +271,19 @@ class InvasionScene extends Phaser.Scene{
   const offset=Math.min(20,distance*.5);
   const b=this.bullets.create(px+dx*offset,py+dy*offset,"props",this.hero.projectile).setDisplaySize(22,22).setDepth(4);
   b.born=this.elapsed;b.body.setVelocity(dx*445,dy*445);this.nextShot=this.elapsed+this.hero.cooldown;
+  if(this.motionReady)motion.attack(this.player,this.elapsed,dx);
  }
  hitEnemy(player,enemy){
   if(this.phase!=="running"||!enemy.active||this.elapsed<this.invulnerableUntil)return;
   if(!enemy.isBoss)enemy.destroy();
   this.invulnerableUntil=this.elapsed+850;
-  this.health=Math.max(0,this.health-enemy.damage);syncHud(this);this.floatText(player.x,player.y,"−"+enemy.damage,"#ff8278");
+  this.health=Math.max(0,this.health-enemy.damage);if(this.motionReady)motion.hurt(player,this.elapsed);syncHud(this);this.floatText(player.x,player.y,"−"+enemy.damage,"#ff8278");
   if(this.health===0)this.end(false);else this.checkPhaseClear();
  }
  hitBullet(bullet,enemy){
   if(this.phase!=="running"||!bullet.active||!enemy.active)return;
   bullet.destroy();enemy.hp--;
-  if(enemy.hp>0){this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");return}
+  if(enemy.hp>0){if(this.motionReady)motion.hurt(enemy,this.elapsed);this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");return}
   const boss=enemy.isBoss;this.score+=enemy.points;enemy.destroy();rememberBest(this.score);
   if(boss){this.boss=null;this.bossDefeated=true}
   else this.kills=Math.min(PHASES[this.wave-1].quota,this.kills+1);
@@ -293,7 +314,7 @@ class InvasionScene extends Phaser.Scene{
   if(!["intermission","ad"].includes(this.phase))return;
   this.enemies.clear(true,true);this.bullets.clear(true,true);this.enemyBullets.clear(true,true);this.hearts.clear(true,true);
   this.wave++;this.kills=0;this.boss=null;this.bossDefeated=false;this.health=Math.min(100,this.health+15);
-  this.player.body.reset(WIDTH/2,HEIGHT/2);this.invulnerableUntil=this.elapsed+1000;
+  this.player.body.reset(WIDTH/2,HEIGHT/2);this.resetMotion(this.player,this.hero.frame);this.invulnerableUntil=this.elapsed+1000;
   this.nextEnemy=this.elapsed+950;this.nextHeart=this.elapsed+7000;this.nextShot=this.elapsed;
   this.phase="running";clearTouch();this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;syncHud(this);
  }
@@ -305,7 +326,7 @@ class InvasionScene extends Phaser.Scene{
    $("overlay-description").textContent="No se completó el anuncio. Podés volver a intentarlo o empezar otra partida.";
    reward.hidden=!ad.available();if(reward.hidden)this.publishFinalScore();return}
   presence?.setState("playing");ranking?.resumed();this.revived=true;this.finished=false;this.health=50;this.invulnerableUntil=this.elapsed+2500;
-  this.player.body.reset(WIDTH/2,HEIGHT/2);this.player.body.setVelocity(0);
+  this.player.body.reset(WIDTH/2,HEIGHT/2);this.player.body.setVelocity(0);this.resetMotion(this.player,this.hero.frame);
   for(const e of this.enemies.getChildren().slice())if(e.active&&Phaser.Math.Distance.Between(e.x,e.y,this.player.x,this.player.y)<120){
    if(e.isBoss){e.setPosition(30,30);e.body.updateFromGameObject()}else e.destroy();
   }
@@ -352,6 +373,7 @@ class InvasionScene extends Phaser.Scene{
   if(this.elapsed>=this.nextHeart){this.spawnHeart();this.nextHeart=this.elapsed+10000}
   for(const e of this.enemies.getChildren())if(e.active)this.updateEnemyAttack(e);
   if(this.elapsed-this.lastSteer>=200){for(const e of this.enemies.getChildren())this.steerEnemy(e);this.lastSteer=this.elapsed}
+  this.animateWarriors(dx,dy);
   for(const b of this.enemyBullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>5000))b.destroy();
   for(const b of this.bullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>2300))b.destroy();
   syncHud(this);this.checkPhaseClear();
@@ -367,5 +389,3 @@ if(settings.edition!=="portal"&&location.hostname===settings.productionHost&&/^h
  if(settings.showPublicCounter)fetch(endpoint.replace(/\/count$/,"/counter/TOTAL.json"),{credentials:"omit"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(typeof data.count==="string"||typeof data.count==="number"){$("visits").textContent="Visitas registradas: "+data.count;$("visits").hidden=false}}).catch(()=>{});
 }
 })();
-
-
