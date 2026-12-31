@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.6.0
+# Guerreros del Olimpo: Invasión — 2.6.1
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -63,10 +63,22 @@ Después de las fases 1–4 y antes de la siguiente, el jugador entra en un pati
 - **Renovación:** un anuncio recompensado opcional por visita si el adaptador está disponible. Si se completa, se reemplazan las opciones priorizando aquellas que no estaban en la oferta anterior. Si se cancela o falla, se conservan las tres originales. No se repite el intento en esa visita. No hay anuncio obligatorio entre fases.
 - **Monumento:** Guardián sin nombre, personaje ficticio del mundo. No representa un donante real.
 - **Portal:** habilitado después de elegir una bendición. La quinta fase termina directamente en victoria; no agrega una sexta fase.
-- El patio se dibuja en Phaser usando los recursos originales existentes y formas geométricas (sin imágenes adicionales). Los elementos decorativos no son obstáculos físicos. Se regeneran obstáculos en la arena al retomar combate.
+- Desde 2.6.1, el patio tiene cinco imágenes propias generadas para el juego: mapa y cuatro objetos separados con transparencia. Si falta alguna, se usa automáticamente el patio procedimental de 2.6. Los elementos decorativos no son obstáculos físicos. Se regeneran obstáculos en la arena al retomar combate.
 - Las bendiciones se centralizan en `progression.js`: velocidad +12% por rango (2), cadencia −12% de intervalo por rango (2), doble disparo (1), +1 daño (1), reducción de daño 15% por rango (2), curación inmediata +25 (1), velocidad de proyectil +20% (1).
 - Ranking y presencia conservan sus endpoints y formatos. El puntaje histórico se conserva, pero la dificultad cambia con las bendiciones; una futura temporada podría separar los récords.
 - Prueba: `node tests/progression.cjs` y `node tests/smoke.cjs`.
+
+## Arte del Paseo (2.6.1)
+
+| Archivo | Resolución | Tamaño de juego |
+|---|---|---|
+| img/paseo.png | 1600 × 1200 | 800 × 600 |
+| img/fuente.png | 512 × 512 | 120 × 120 |
+| img/oraculo.png | 512 × 512 | 80 × 80 |
+| img/estatua.png | 512 × 512 | 110 × 110 |
+| img/portal.png | 512 × 512 | 110 × 110 |
+
+Se conservan las coordenadas, los radios de interacción, las bendiciones y los servicios de la versión 2.6. Los objetos del paseo son independientes del mapa y pueden sustituirse o moverse en sanctuary.js. El monumento sigue representando un guardián ficticio del universo, no un colaborador real. Prueba del montaje: node tests/sanctuary-art.cjs.
 
 ## Recursos gráficos
 

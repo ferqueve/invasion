@@ -1,0 +1,27 @@
+GUERREROS DEL OLIMPO: INVASIÓN — 2.6.1
+Arte del Paseo de los Inmortales
+
+Extraer este ZIP directamente en la raíz de ferqueve/invasion
+y aceptar el reemplazo de los archivos incluidos.
+Conservar CNAME, settings.js, ranking.js, presence.js, motion.js,
+effects.js, vendor y el resto de recursos img/ existentes.
+
+Esta entrega incluye los cambios de 2.6 además de los cinco PNG
+nuevos: mapa, fuente, Oráculo, estatua y portal. El código conserva
+el patio original como alternativa si no puede cargar alguna imagen.
+No se modifica la monetización, las reglas de combate ni los datos.
+
+Verificar localmente:
+1. python -m http.server 8000
+2. Abrir http://localhost:8000 y superar la primera fase.
+3. Verificar los cuatro lugares y pasar al siguiente combate.
+4. Revisar en pantalla pequeña y que el portal y Oráculo funcionen.
+5. Ejecutar node tests/sanctuary-art.cjs y node tests/smoke.cjs.
+
+Para publicar:
+git status
+git add .
+git commit -m "feat: arte del Paseo de los Inmortales"
+git push origin main
+
+Se incluyen los resultados de pruebas lógicas, no de navegador.
