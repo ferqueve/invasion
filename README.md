@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.7.0
+# Guerreros del Olimpo: Invasión — 2.6.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -63,22 +63,10 @@ Después de las fases 1–4 y antes de la siguiente, el jugador entra en un pati
 - **Renovación:** un anuncio recompensado opcional por visita si el adaptador está disponible. Si se completa, se reemplazan las opciones priorizando aquellas que no estaban en la oferta anterior. Si se cancela o falla, se conservan las tres originales. No se repite el intento en esa visita. No hay anuncio obligatorio entre fases.
 - **Monumento:** Guardián sin nombre, personaje ficticio del mundo. No representa un donante real.
 - **Portal:** habilitado después de elegir una bendición. La quinta fase termina directamente en victoria; no agrega una sexta fase.
-- Desde 2.6.1, el patio tiene cinco imágenes propias generadas para el juego: mapa y cuatro objetos separados con transparencia. Si falta alguna, se usa automáticamente el patio procedimental de 2.6. Los elementos decorativos no son obstáculos físicos. Se regeneran obstáculos en la arena al retomar combate.
+- El patio se dibuja en Phaser usando los recursos originales existentes y formas geométricas (sin imágenes adicionales). Los elementos decorativos no son obstáculos físicos. Se regeneran obstáculos en la arena al retomar combate.
 - Las bendiciones se centralizan en `progression.js`: velocidad +12% por rango (2), cadencia −12% de intervalo por rango (2), doble disparo (1), +1 daño (1), reducción de daño 15% por rango (2), curación inmediata +25 (1), velocidad de proyectil +20% (1).
 - Ranking y presencia conservan sus endpoints y formatos. El puntaje histórico se conserva, pero la dificultad cambia con las bendiciones; una futura temporada podría separar los récords.
 - Prueba: `node tests/progression.cjs` y `node tests/smoke.cjs`.
-
-## Arte del Paseo (2.6.1)
-
-| Archivo | Resolución | Tamaño de juego |
-|---|---|---|
-| img/paseo.png | 1600 × 1200 | 800 × 600 |
-| img/fuente.png | 512 × 512 | 120 × 120 |
-| img/oraculo.png | 512 × 512 | 80 × 80 |
-| img/estatua.png | 512 × 512 | 110 × 110 |
-| img/portal.png | 512 × 512 | 110 × 110 |
-
-Se conservan las coordenadas, los radios de interacción, las bendiciones y los servicios de la versión 2.6. Los objetos del paseo son independientes del mapa y pueden sustituirse o moverse en sanctuary.js. El monumento sigue representando un guardián ficticio del universo, no un colaborador real. Prueba del montaje: node tests/sanctuary-art.cjs.
 
 ## Recursos gráficos
 
@@ -145,12 +133,3 @@ Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser,
 - Prueba de presencia sin red: `node tests/presence.cjs`. Validar en producción con dos pestañas independientes, comenzar una partida en una de ellas y constatar la expiración tras cerrar/ocultar una pestaña durante dos minutos.
 - Esta actualización conserva ranking.js, presence.js, settings.js, CNAME y todos los recursos existentes.
 
-
-
-
-## Ranking por identidad de navegador (2.7)
-- Se crea un UUID aleatorio persistente únicamente cuando se inicia una partida con alias. Se guarda en localStorage. La API recibe el UUID por HTTPS, conserva su SHA-256 y solo publica un código de 12 caracteres derivado de la huella.
-- El servidor hace un UPSERT atómico por huella: conserva la mayor puntuación y el personaje y fase de esa marca (en empate, mayor fase); actualiza el alias al último enviado. Dos usuarios llamados igual se distinguen por el código público. El ranking contiene una sola fila por identidad, independientemente del personaje.
-- No sustituye una cuenta autenticada ni una validación del juego en servidor. Borrar almacenamiento, usar incógnito o cambiar de navegador genera otra identidad; un cliente modificado puede manipular sus puntajes. El código público no prueba identidad legal.
-- Ejecutar primero cloudflare/01_schema.sql en olimpo-db y añadir el handler de cloudflare/ranking-v2.js al Worker. El nuevo endpoint /invasion/scores/v2 no modifica la tabla scores ni el endpoint de presencia. Los resultados anteriores permanecen como histórico. No es seguro asociarlos automáticamente porque carecen del UUID; se puede migrar manualmente una marca cuya pertenencia esté confirmada.
-- Después de validar el endpoint nuevo, publicar los archivos de frontend. El ajuste de privacidad del dominio principal debe incluir el identificador persistente y su huella. Las partidas sin alias no generan un UUID ni publican.

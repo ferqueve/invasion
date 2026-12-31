@@ -1,4 +1,4 @@
-/* Original sanctuary art with a procedural fallback for missing assets. */
+/* A peaceful, original courtyard drawn with Phaser primitives and the existing art. */
 (function(root){
 "use strict";
 const spots=Object.freeze([
@@ -8,31 +8,7 @@ const spots=Object.freeze([
  {id:"portal",x:400,y:465,r:79,label:"Portal de regreso"}
 ]);
 function nearby(x,y){return spots.find(p=>Math.hypot(x-p.x,y-p.y)<=p.r)?.id||null}
-const assets=Object.freeze([
- {key:"paseo",file:"paseo.png",w:1600,h:1200},
- {key:"paseo-fountain",file:"fuente.png",w:512,h:512,spot:"fountain",size:120},
- {key:"paseo-oracle",file:"oraculo.png",w:512,h:512,spot:"oracle",size:80},
- {key:"paseo-statue",file:"estatua.png",w:512,h:512,spot:"statue",size:110},
- {key:"paseo-portal",file:"portal.png",w:512,h:512,spot:"portal",size:110}
-]);
-function preload(s){for(const a of assets)s.load.image(a.key,"img/"+a.file+"?v=2.6.1")}
-function isOptional(key){return assets.some(a=>a.key===key)}
 function build(s){
- if(!assets.every(a=>s.textures?.exists(a.key)))return buildFallback(s);
- const objects=[],add=o=>{objects.push(o);return o};
- // The opaque sanctuary background conceals the combat arena without changing it.
- add(s.add.image(400,300,"paseo").setDisplaySize(800,600).setDepth(-7));
- for(const a of assets.filter(a=>a.spot)){
-  const p=spots.find(p=>p.id===a.spot);
-  // Preserve the interaction coordinates of the original 2.6 layout.
-  // The transparent square contains the complete object, including its base.
-  add(s.add.image(p.x,p.y-8,a.key).setDisplaySize(a.size,a.size).setDepth(2));
-  add(s.add.text(p.x,p.y+a.size/2+1,p.label,{fontFamily:"Georgia, serif",fontSize:"17px",fontStyle:"bold",color:"#fff0c4",backgroundColor:"#14251eeb",padding:{x:7,y:4}}).setOrigin(.5).setDepth(4));
- }
- add(s.add.text(400,42,"PASEO DE LOS INMORTALES",{fontFamily:"Georgia, serif",fontSize:"21px",fontStyle:"bold",color:"#fff2cc",stroke:"#16291e",strokeThickness:5}).setOrigin(.5).setDepth(4));
- return objects;
-}
-function buildFallback(s){
  const objects=[],add=o=>{objects.push(o);return o};
  const g=add(s.add.graphics().setDepth(-7));
  // Gardens, warm stone paths and a central circular mosaic.
@@ -85,6 +61,6 @@ function buildFallback(s){
  add(s.add.text(400,42,"PASEO DE LOS INMORTALES",{fontFamily:"Georgia, serif",fontSize:"19px",fontStyle:"bold",color:"#f8e4b1",stroke:"#102720",strokeThickness:4}).setOrigin(.5).setDepth(2));
  return objects;
 }
-const api={spots,nearby,assets,preload,isOptional,build};
+const api={spots,nearby,build};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.InvasionSanctuary=api;
 })(typeof window!=="undefined"?window:globalThis);

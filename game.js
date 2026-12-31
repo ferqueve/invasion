@@ -82,11 +82,7 @@ class InvasionScene extends Phaser.Scene{
    this.load.image("temple","img/temple.png");
    this.load.spritesheet("warriors","img/warriors.png",{frameWidth:512,frameHeight:512});
    this.load.spritesheet("props","img/props.png",{frameWidth:512,frameHeight:512});
-   sanctuary.preload(this);
-   this.load.on("loaderror",file=>{
-    if(sanctuary.isOptional(file.key)){console.warn("Arte del paseo no disponible: "+file.key+". Se usará el patio alternativo.");return}
-    this.failedAsset=file.key;
-   });
+   this.load.on("loaderror",file=>{this.failedAsset=file.key});
  }
  create(){
   scene=this;clearTouch();delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;
