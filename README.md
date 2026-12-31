@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.5
+# Guerreros del Olimpo: Invasión — 2.5.1
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -48,6 +48,13 @@ node tests/smoke.cjs
 node tests/ranking.cjs
 node tests/presence.cjs
 ```
+
+## Efectos de eliminación e impacto (2.5.1)
+
+- Al eliminar un enemigo, una copia puramente visual cae y se desvanece, con un destello dorado más grande para los jefes. El enemigo real se retira de la física inmediatamente, por lo que no puede volver a recibir daño ni bloquear el avance de fase.
+- La energía que choca con rocas, columnas u otros obstáculos produce un anillo breve y chispas orientadas en dirección opuesta al disparo: azul (Aster), rojo (Nerea), violeta (enemigos). Tanto el disparo aliado como el hostil se eliminan en la colisión, igual que antes.
+- Los efectos son procedurales, sin nuevas imágenes ni dependencias. Los sprites de efectos no reciben cuerpos físicos ni cambian las reglas de combate. Si falta effects.js, se mantienen las eliminaciones sin los efectos.
+- Prueba lógica adicional: `node tests/effects.cjs`.
 
 ## Recursos gráficos
 

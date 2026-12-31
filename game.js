@@ -32,6 +32,7 @@ const ad=window.InvasionAds;
 const ranking=window.InvasionRanking;
 const presence=window.InvasionPresence;
 const motion=window.InvasionMotion;
+const effects=window.InvasionEffects;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -108,8 +109,8 @@ class InvasionScene extends Phaser.Scene{
   this.physics.add.collider(this.player,this.obstacles);this.physics.add.collider(this.enemies,this.obstacles,null,(enemy)=>!enemy.isBoss,this);
   this.physics.add.overlap(this.player,this.enemies,this.hitEnemy,null,this);
   this.physics.add.overlap(this.bullets,this.enemies,this.hitBullet,null,this);
-  this.physics.add.overlap(this.bullets,this.obstacles,bullet=>bullet.destroy(),null,this);
-  this.physics.add.overlap(this.enemyBullets,this.obstacles,bullet=>bullet.destroy(),null,this);
+  this.physics.add.overlap(this.bullets,this.obstacles,this.hitObstacle,null,this);
+  this.physics.add.overlap(this.enemyBullets,this.obstacles,this.hitObstacle,null,this);
   this.physics.add.overlap(this.player,this.enemyBullets,this.hitEnemyBullet,null,this);
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
   syncHud(this);
@@ -197,7 +198,7 @@ class InvasionScene extends Phaser.Scene{
   const dx=Math.cos(angle),dy=Math.sin(angle),offset=18;
   const b=this.enemyBullets.create(e.x+dx*offset,e.y+dy*offset,"hostile-energy").setDisplaySize(24,24).setDepth(4);
   b.body.setCircle(10,6,6);b.body.setVelocity(dx*e.attack.speed,dy*e.attack.speed);
-  b.born=this.elapsed;b.damage=e.attack.damage;
+  b.born=this.elapsed;b.damage=e.attack.damage;b.impactColor=effects?.COLORS.hostile;
   if(this.motionReady)motion.attack(e,this.elapsed,dx);
  }
  updateEnemyAttack(e){
@@ -271,11 +272,22 @@ class InvasionScene extends Phaser.Scene{
   const offset=Math.min(20,distance*.5);
   const b=this.bullets.create(px+dx*offset,py+dy*offset,"props",this.hero.projectile).setDisplaySize(22,22).setDepth(4);
   b.born=this.elapsed;b.body.setVelocity(dx*445,dy*445);this.nextShot=this.elapsed+this.hero.cooldown;
+  b.impactColor=this.hero.projectile===5?effects?.COLORS.red:effects?.COLORS.blue;
   if(this.motionReady)motion.attack(this.player,this.elapsed,dx);
+ }
+ hitObstacle(bullet){
+  if(this.phase!=="running"||!bullet.active)return;
+  effects?.obstacleImpact(this,bullet);
+  bullet.destroy();
+ }
+ removeEnemy(enemy){
+  if(!enemy.active)return;
+  effects?.eliminate(this,enemy);
+  enemy.destroy();
  }
  hitEnemy(player,enemy){
   if(this.phase!=="running"||!enemy.active||this.elapsed<this.invulnerableUntil)return;
-  if(!enemy.isBoss)enemy.destroy();
+  if(!enemy.isBoss)this.removeEnemy(enemy);
   this.invulnerableUntil=this.elapsed+850;
   this.health=Math.max(0,this.health-enemy.damage);if(this.motionReady)motion.hurt(player,this.elapsed);syncHud(this);this.floatText(player.x,player.y,"−"+enemy.damage,"#ff8278");
   if(this.health===0)this.end(false);else this.checkPhaseClear();
@@ -284,7 +296,7 @@ class InvasionScene extends Phaser.Scene{
   if(this.phase!=="running"||!bullet.active||!enemy.active)return;
   bullet.destroy();enemy.hp--;
   if(enemy.hp>0){if(this.motionReady)motion.hurt(enemy,this.elapsed);this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");return}
-  const boss=enemy.isBoss;this.score+=enemy.points;enemy.destroy();rememberBest(this.score);
+  const boss=enemy.isBoss;this.score+=enemy.points;this.removeEnemy(enemy);rememberBest(this.score);
   if(boss){this.boss=null;this.bossDefeated=true}
   else this.kills=Math.min(PHASES[this.wave-1].quota,this.kills+1);
   syncHud(this);this.checkPhaseClear();
