@@ -92,3 +92,10 @@ h1,.overlay h2{font-family:Georgia,'Times New Roman',serif;letter-spacing:-.035e
  .upgrade-options{grid-template-columns:1fr;gap:4px;margin-bottom:5px}.upgrade-choice{padding:5px 8px;display:flex;align-items:center;gap:6px}.upgrade-choice strong{flex:1;font-size:11px;margin:0}.upgrade-choice span{flex:1.2;font-size:10px}
  .overlay[data-mode=oracle] .overlay-panel{padding:3px}.overlay[data-mode=oracle] h2{font-size:25px;margin:2px 0 3px}.overlay[data-mode=oracle] p{font-size:11px;margin-bottom:5px}.overlay[data-mode=oracle] .button{font-size:11px;padding:6px 9px;margin:2px;min-width:0}
 }
+
+
+/* Sala social: status separate from ranking and presence totals. */
+.sanctuary-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:48%}
+.sanctuary-panel .sanctuary-actions .button{max-width:100%}
+.sanctuary-info .room-status{color:#d7e7b5;font-weight:650}
+@media(max-width:600px){.sanctuary-actions{max-width:45%}.sanctuary-actions .button{white-space:normal}}

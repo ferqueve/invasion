@@ -33,7 +33,7 @@ const ranking=window.InvasionRanking;
 const presence=window.InvasionPresence;
 const motion=window.InvasionMotion;
 const effects=window.InvasionEffects;
-const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary;
+const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, room=window.InvasionRoom;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -69,23 +69,27 @@ function syncHud(s){
  $("score").textContent=pad(s.score);$("health-value").textContent=s.health;
  $("health-fill").style.width=s.health+"%";$("health-fill").style.background=s.health>55?"#79c975":s.health>25?"#e2b452":"#ec7166";
  $("health-fill").parentElement.setAttribute("aria-valuenow",String(s.health));
- $("wave").textContent=pad(s.wave,2)+"/"+pad(PHASES.length,2);
- const phase=PHASES[s.wave-1],status=phase.name+" · "+(s.bossDefeated?"Jefe derrotado · "+s.enemies.countActive(true)+" enemigos restantes":s.boss?.active?"Jefe: "+s.boss.hp+"/"+s.boss.maxHp+" vida":Math.min(s.kills,phase.quota)+"/"+phase.quota+" enemigos");const displayStatus=["sanctuary","sanctuaryChoice"].includes(s.phase)?"Paseo de los Inmortales · Descanso tras la fase "+s.wave:status;if($("phase-status").textContent!==displayStatus)$("phase-status").textContent=displayStatus;$("time").textContent=formatTime(s.elapsed);
+ $("wave").textContent=s.rest?.social?"—":pad(s.wave,2)+"/"+pad(PHASES.length,2);
+ const phase=PHASES[s.wave-1],status=phase.name+" · "+(s.bossDefeated?"Jefe derrotado · "+s.enemies.countActive(true)+" enemigos restantes":s.boss?.active?"Jefe: "+s.boss.hp+"/"+s.boss.maxHp+" vida":Math.min(s.kills,phase.quota)+"/"+phase.quota+" enemigos");const displayStatus=s.rest?.social?"Paseo de los Inmortales · Visita libre":["sanctuary","sanctuaryChoice"].includes(s.phase)?"Paseo de los Inmortales · Descanso tras la fase "+s.wave:status;if($("phase-status").textContent!==displayStatus)$("phase-status").textContent=displayStatus;$("time").textContent=s.rest?.social?"—":formatTime(s.elapsed);
  $("best").textContent=pad(best);
 }
 function rememberBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best))}catch{}}}
 if(typeof Phaser==="undefined"){setOverlay("NO DISPONIBLE","No se pudo cargar Phaser","Comprobá tu conexión y volvé a cargar la página.","Recargar");primary.onclick=()=>location.reload();return}
 class InvasionScene extends Phaser.Scene{
  constructor(){super({key:"invasion"})}
- init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;}
+ init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;this.roomClient=null;this.roomMoving=false;}
  preload(){
    this.load.image("temple","img/temple.png");
    this.load.spritesheet("warriors","img/warriors.png",{frameWidth:512,frameHeight:512});
    this.load.spritesheet("props","img/props.png",{frameWidth:512,frameHeight:512});
-   this.load.on("loaderror",file=>{this.failedAsset=file.key});
+   sanctuary.preload(this);
+   this.load.on("loaderror",file=>{
+    if(sanctuary.isOptional(file.key)){console.warn("Arte del paseo no disponible: "+file.key+". Se usará el patio alternativo.");return}
+    this.failedAsset=file.key;
+   });
  }
  create(){
-  scene=this;clearTouch();delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;
+  scene=this;clearTouch();this.events.once("shutdown",()=>this.closeRoom());delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;
   if(this.failedAsset){this.phase="error";setOverlay("ERROR DE RECURSOS","Faltan gráficos","No se pudo cargar: "+this.failedAsset+". Verificá la carpeta img.","Recargar");primary.onclick=()=>location.reload();return}
   this.add.image(WIDTH/2,HEIGHT/2,"temple").setDisplaySize(WIDTH,HEIGHT).setDepth(-20);
   this.add.rectangle(WIDTH/2,HEIGHT/2,WIDTH,HEIGHT,0x27190b,.12).setDepth(-10);
@@ -116,9 +120,9 @@ class InvasionScene extends Phaser.Scene{
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
   syncHud(this);
   this.phase="menu";presence?.setState("menu");ranking?.openMenu();this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
-  setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo. Superá cinco fases. Esquivá la energía violeta de los enemigos.","Jugar");
+  setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo en cinco fases, o visitá el paseo social. Allí, tu alias y personaje son visibles para quienes estén de visita.","Jugar","Visitar el paseo");
   $("hero-selector").hidden=false;
-  primary.onclick=()=>this.begin();
+  primary.onclick=()=>this.begin();secondary.onclick=()=>this.openSocial();
   if(this.autostart)this.begin();
  }
  placeObstacles(){
@@ -160,8 +164,8 @@ class InvasionScene extends Phaser.Scene{
   if(this.phase==="running"){this.phase="paused";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.textContent="Continuar";setOverlay("EN PAUSA","Pausa","La partida está detenida. Continuá cuando quieras.","Continuar","Volver al menú");primary.onclick=()=>this.togglePause();secondary.onclick=()=>this.toMenu()}
   else if(this.phase==="paused"){clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.textContent="Pausa"}
  }
- toMenu(){if(this.phase==="ad")return;presence?.setState("menu");if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:false})}
- retry(){if(this.phase==="ad")return;if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:true})}
+ toMenu(){if(this.phase==="ad")return;this.closeRoom();presence?.setState("menu");if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:false})}
+ retry(){if(this.phase==="ad")return;this.closeRoom();if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:true})}
  spawnEnemy(boss=false){
   if(this.bossDefeated||(boss&&this.boss?.active))return;
   const side=Phaser.Math.Between(0,3);let x,y;
@@ -314,20 +318,44 @@ class InvasionScene extends Phaser.Scene{
   if(this.phase!=="running"||!this.bossDefeated||this.enemies.countActive(true)>0)return;
   if(this.wave===PHASES.length)this.end(true);else this.completePhase();
  }
+ openSocial(){
+  if(this.phase!=="menu")return;
+  const alias=$("ranking-alias")?.value||"";
+  if($("ranking-alias"))$("ranking-alias").disabled=true;
+  this.enterPaseo(true,alias);
+ }
  completePhase(){
   if(this.phase!=="running")return;
-  this.phase="sanctuary";this.rest={offered:progression.choices(this.upgrades),chosen:null,healed:false,rerollAttempted:false,clock:this.elapsed,notice:"",near:null};
+  this.enterPaseo(false,this.rankingAlias);
+ }
+ enterPaseo(social,alias){
+  this.phase="sanctuary";this.rest={social,offered:social?[]:progression.choices(this.upgrades),chosen:null,healed:false,rerollAttempted:false,clock:this.elapsed,notice:"",near:null};
   this.enemies.clear(true,true);this.enemyBullets.clear(true,true);this.bullets.clear(true,true);this.hearts.clear(true,true);
   this.obstacles.clear(true,true);this.player.body.reset(400,372);this.player.setAlpha(1);this.resetMotion(this.player,this.hero.frame);
   this.sanctuaryObjects=sanctuary.build(this);
   clearTouch();overlay.hidden=true;pauseBtn.disabled=true;$("sanctuary-panel").hidden=false;
   $("sanctuary-action").onclick=()=>this.interactSanctuary();
+  const back=$("sanctuary-exit");back.hidden=!social;back.onclick=()=>{if(this.rest?.social)this.toMenu()};
+  this.roomMoving=false;
+  try{this.roomClient=room?.mount(this,alias,this.hero.name)||null}
+  catch(error){this.roomClient=null;console.warn("Sala social no disponible. El paseo sigue en modo individual.")}
+  if(!this.roomClient)$("room-status").textContent="Paseo en modo individual";
   this.updateSanctuaryPanel();this.physics.resume();syncHud(this);
+ }
+ closeRoom(){
+  const connection=this.roomClient;this.roomClient=null;this.roomMoving=false;
+  if(connection)connection.close();
  }
  updateSanctuaryPanel(){
   const r=this.rest;if(!r)return;
   const id=sanctuary.nearby(this.player.x,this.player.y);
   r.near=id;
+  if(r.social){
+   const info={fountain:"Fuente de vida · descansá y disfrutá el jardín.",oracle:"Oráculo · las bendiciones están disponibles durante las partidas.",statue:"Guardián sin nombre · en memoria de quienes defendieron el Olimpo.",portal:"El portal te devuelve al menú."}[id]||"Explorá el paseo y encontrate con otros guerreros.";
+   $("sanctuary-hint").textContent=r.notice||info;
+   $("sanctuary-upgrades").textContent="Visita libre · sin combate ni puntajes";
+   const btn=$("sanctuary-action");btn.textContent=id==="statue"?"Leer inscripción":id==="portal"?"Volver al menú":"Acercate al monumento o portal";btn.disabled=!["statue","portal"].includes(id);return;
+  }
   const hint={fountain:r.healed?"Ya descansaste en la fuente.":"La fuente restaura hasta 15 puntos de salud.",
    oracle:r.chosen?"Bendición recibida: "+r.chosen.name:"El Oráculo te ofrece una de tres bendiciones.",
    statue:"Guardián sin nombre · En memoria de quienes defendieron el Olimpo. (Leyenda del juego)",
@@ -348,6 +376,11 @@ class InvasionScene extends Phaser.Scene{
   if(this.phase!=="sanctuary")return;
   const id=sanctuary.nearby(this.player.x,this.player.y),r=this.rest;if(!r)return;
   r.notice="";
+  if(r.social){
+   if(id==="portal"){this.toMenu();return}
+   if(id==="statue")r.notice="«Siempre recordaremos a quienes protegieron este lugar». — Guardián sin nombre, personaje ficticio.";
+   this.updateSanctuaryPanel();return;
+  }
   if(id==="fountain")this.healAtFountain();
   else if(id==="oracle"&&!r.chosen){this.openOracle();return}
   else if(id==="statue")r.notice="«Siempre recordaremos a quienes protegieron este lugar». — Guardián sin nombre, personaje ficticio.";
@@ -355,7 +388,7 @@ class InvasionScene extends Phaser.Scene{
   this.updateSanctuaryPanel();
  }
  openOracle(message){
-  if(!["sanctuary","sanctuaryChoice","ad"].includes(this.phase)||!this.rest||this.rest.chosen)return;
+  if(!["sanctuary","sanctuaryChoice","ad"].includes(this.phase)||!this.rest||this.rest.social||this.rest.chosen)return;
   const r=this.rest;this.phase="sanctuaryChoice";this.physics.pause();this.player.body.setVelocity(0);clearTouch();
   overlay.dataset.mode="oracle";
   setOverlay("ORÁCULO · ELEGÍ UNA","Una bendición",message||"La mejora dura hasta que finalice esta partida.","Volver al paseo");
@@ -391,9 +424,9 @@ class InvasionScene extends Phaser.Scene{
   this.openOracle(result.completed?"Nuevas bendiciones. Elegí una.":"Anuncio no completado. Conservás las opciones originales.");
  }
  nextPhase(){
-  if(this.phase!=="sanctuary"||!this.rest?.chosen||sanctuary.nearby(this.player.x,this.player.y)!=="portal")return;
+  if(this.phase!=="sanctuary"||this.rest?.social||!this.rest?.chosen||sanctuary.nearby(this.player.x,this.player.y)!=="portal")return;
   // Guarantee the previous +15 transition recovery even if the fountain was skipped.
-  this.healAtFountain();
+  this.healAtFountain();this.closeRoom();
   for(const o of this.sanctuaryObjects)o.destroy();this.sanctuaryObjects=[];this.rest=null;
   this.wave++;this.kills=0;this.boss=null;this.bossDefeated=false;
   this.placeObstacles();this.player.body.reset(WIDTH/2,HEIGHT/2);this.resetMotion(this.player,this.hero.frame);this.invulnerableUntil=this.elapsed+1000;
@@ -435,6 +468,10 @@ class InvasionScene extends Phaser.Scene{
   else this.publishFinalScore();
  }
  update(_time,delta){
+  if(this.roomClient){
+   try{this.roomClient.tick(delta,this.phase==="sanctuary"&&this.roomMoving)}
+   catch(error){this.closeRoom();$("room-status").textContent="Paseo en modo individual"}
+  }
   if(!this.keys||this.phase==="ad"||document.activeElement?.id==="ranking-alias")return;
   if(Phaser.Input.Keyboard.JustDown(this.keys.esc)){if(this.phase==="sanctuaryChoice")this.closeOracle();else if(this.phase!=="menu"&&this.phase!=="error")this.toMenu();return}
   if(Phaser.Input.Keyboard.JustDown(this.keys.enter)&&document.activeElement?.tagName!=="BUTTON"){
@@ -443,6 +480,7 @@ class InvasionScene extends Phaser.Scene{
   }
   if(this.phase==="sanctuary"){
    const dx=Number(touch.right||this.cursors.right.isDown||this.keys.right.isDown)-Number(touch.left||this.cursors.left.isDown||this.keys.left.isDown),dy=Number(touch.down||this.cursors.down.isDown||this.keys.down.isDown)-Number(touch.up||this.cursors.up.isDown||this.keys.up.isDown);
+   this.roomMoving=Boolean(dx||dy);
    const length=Math.hypot(dx,dy)||1;
    this.player.body.setVelocity(dx/length*this.stats().speed,dy/length*this.stats().speed);
    this.rest.clock+=Math.min(delta,100);if(this.motionReady)motion.tick(this.player,this.rest.clock,Boolean(dx||dy),dx);
@@ -470,8 +508,13 @@ class InvasionScene extends Phaser.Scene{
  }
 }
 pauseBtn.addEventListener("click",()=>scene?.togglePause());
-window.addEventListener("blur",()=>{clearTouch();if(scene?.phase==="running")scene.togglePause();else if(scene?.phase==="sanctuary")scene.player.body.setVelocity(0)});
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&scene?.phase==="running")scene.togglePause()});
+window.addEventListener("blur",()=>{clearTouch();if(scene?.phase==="running")scene.togglePause();else if(scene?.phase==="sanctuary"){scene.roomMoving=false;scene.player.body.setVelocity(0)}});
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){if(scene?.phase==="running")scene.togglePause();scene?.roomClient?.suspend()}
+ else scene?.roomClient?.resume();
+});
+window.addEventListener("pagehide",()=>scene?.closeRoom());
+window.addEventListener("pageshow",event=>{if(event.persisted&&scene?.rest&&!scene.roomClient&&room){try{scene.roomClient=room.mount(scene,scene.rest.social?$("ranking-alias")?.value:scene.rankingAlias,scene.hero.name)}catch{}}});
 const game=new Phaser.Game({type:Phaser.AUTO,parent:"game-canvas",width:WIDTH,height:HEIGHT,backgroundColor:"#08120b",scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},physics:{default:"arcade",arcade:{gravity:{x:0,y:0},debug:false}},scene:[InvasionScene],input:{keyboard:{capture:[32,37,38,39,40]}}});
 // Tracking is disabled until a dedicated hostname and endpoint are configured.
 if(settings.edition!=="portal"&&location.hostname===settings.productionHost&&/^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/i.test(settings.goatcounterEndpoint||"")){
@@ -479,4 +522,5 @@ if(settings.edition!=="portal"&&location.hostname===settings.productionHost&&/^h
  if(settings.showPublicCounter)fetch(endpoint.replace(/\/count$/,"/counter/TOTAL.json"),{credentials:"omit"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(typeof data.count==="string"||typeof data.count==="number"){$("visits").textContent="Visitas registradas: "+data.count;$("visits").hidden=false}}).catch(()=>{});
 }
 })();
+
 
