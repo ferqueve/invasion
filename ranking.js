@@ -3,7 +3,11 @@
 const $ = id => document.getElementById(id);
 const settings = window.INVASION_SETTINGS || {};
 const ALIAS_KEY = "disenoit.olympus.invasion.alias.v1";
-const endpoint = settings.rankingEndpoint || "";
+const PLAYER_KEY = "disenoit.olympus.invasion.player-id.v1";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PUBLIC_ID = /^[0-9A-F]{12}$/;
+const baseEndpoint = settings.rankingEndpoint || "";
+const endpoint = baseEndpoint ? baseEndpoint.replace(/\/+$/, "") + "/v2" : "";
 const enabled = settings.edition !== "portal" &&
     location.hostname === settings.productionHost &&
     /^https:\/\//i.test(endpoint);
@@ -18,6 +22,19 @@ const rows = $("ranking-rows");
 let loading = 0;
 let submission = 0;
 let activeVersion = 0;
+let activePlayerId = "";
+function getOrCreatePlayerId() {
+    try {
+        const stored = localStorage.getItem(PLAYER_KEY);
+        if (stored && UUID.test(stored)) return stored.toLowerCase();
+        // No random number fallback: a public alias is never an identity key.
+        const fresh = globalThis.crypto.randomUUID().toLowerCase();
+        if (!UUID.test(fresh)) return "";
+        localStorage.setItem(PLAYER_KEY, fresh);
+        const persisted = localStorage.getItem(PLAYER_KEY);
+        return UUID.test(persisted || "") ? persisted.toLowerCase() : "";
+    } catch { return ""; }
+}
 
 function say(message) {
     status.textContent = message;
@@ -60,11 +77,11 @@ function render(scores) {
     rows.replaceChildren();
     const list = scores.filter(s => s && typeof s.player === "string" &&
         Number.isInteger(s.score) && s.score >= 0 &&
-        Number.isInteger(s.level) && s.level >= 1 && s.level <= 5)
+        Number.isInteger(s.level) && s.level >= 1 && s.level <= 5 && PUBLIC_ID.test(s.publicId || ""))
         .slice(0, 10);
     for (const [index, entry] of list.entries()) {
         const row = document.createElement("tr");
-        for (const value of [index + 1, entry.player, entry.character || "—",
+        for (const value of [index + 1, entry.player + " · #" + entry.publicId, entry.character || "—",
             entry.level + "/5", entry.score.toLocaleString("es-UY")]) {
             const cell = document.createElement("td");
             cell.textContent = String(value);
@@ -115,7 +132,12 @@ function begin() {
     saveAlias(value);
     alias.disabled = true;
     activeVersion++;
-    say(value ? "Jugás como " + value + ". Tu puntaje se publicará al finalizar." :
+    activePlayerId = value ? getOrCreatePlayerId() : "";
+    if(value && !activePlayerId) {
+        say("No se pudo guardar tu identidad en este navegador. Esta partida será privada; habilitá el almacenamiento para publicar.");
+        return "";
+    }
+    say(value ? "Jugás como " + value + ". Se conservará tu mejor puntaje." :
         "Partida privada: el récord queda en tu navegador.");
     return value;
 }
@@ -124,27 +146,29 @@ function pendingRevival(player) {
     if (enabled && player) say("Podés revivir. Si terminás aquí y volvés al menú o jugás de nuevo, se publicará el puntaje.");
 }
 function resumed() {
-    if (enabled && alias.value.trim()) say("Partida reanudada. El puntaje se publicará al finalizar.");
+    if (enabled && activePlayerId && alias.value.trim()) say("Partida reanudada. El puntaje se publicará al finalizar.");
 }
 
 async function submit(score) {
-    if (!enabled || !score.player) return;
+    if (!enabled || !score.player || !activePlayerId) return;
+    const playerId = activePlayerId;
     const id = ++submission;
     const version = activeVersion;
     say("Publicando puntaje…");
     try {
-        await request({
+        const result = await request({
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(score),
+            body: JSON.stringify({...score, playerId}),
             keepalive: true
         });
         if (id === submission && version === activeVersion) {
-            say("¡Puntaje publicado! Consultá el Salón de la fama.");
+            say("¡Partida registrada! Solo se conserva tu mejor marca." +
+                (PUBLIC_ID.test(result.publicId || "") ? " Identidad pública: #" + result.publicId + "." : ""));
         }
         void loadRanking();
     } catch {
-        // Do not blindly retry: a timeout may occur after the server has written.
+        // Do not retry automatically; a timeout may occur after the server has written.
         if (id === submission && version === activeVersion) {
             say("No se pudo confirmar la publicación. Tu récord local se conserva.");
         }
@@ -178,3 +202,4 @@ for (const event of ["keydown", "keyup", "keypress"]) {
 refresh.addEventListener("click", loadRanking);
 void loadRanking();
 })();
+

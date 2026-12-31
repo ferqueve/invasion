@@ -1,0 +1,64 @@
+INVASIÓN 2.7 — UNA MARCA POR IDENTIDAD DE NAVEGADOR
+Actualización para ferqueve/invasion (base 2.6.1).
+
+IMPORTANTE: preparar Cloudflare ANTES de publicar el frontend.
+
+PASO 1 — BASE DE DATOS
+En Cloudflare > Storage & databases > D1 > olimpo-db > Console,
+copiar y ejecutar cloudflare/01_schema.sql.
+Crea invasion_records; no altera scores ni presence.
+
+PASO 2 — WORKER
+En Workers & Pages > olimpo-api > Edit code:
+a) Guardar una copia del código actual del Worker.
+b) Copiar íntegramente cloudflare/ranking-v2.js al final del archivo
+   del Worker, FUERA de export default.
+c) Al inicio de su fetch(request, env, ctx) existente, ANTES de
+   cualquier retorno o manejo de rutas/CORS, insertar:
+
+   if (new URL(request.url).pathname === "/invasion/scores/v2") {
+     return handleInvasionRankingV2(request, env);
+   }
+
+   Usar los nombres de parámetros que ya existan en tu Worker.
+   Conservar todo el código existente, incluido /invasion/heartbeat
+   y /invasion/scores. El binding sigue siendo DB.
+d) Deploy. Abrir
+   https://olimpo-api.ferqueve.workers.dev/invasion/scores/v2
+   Debe retornar {"success":true,"scores":[]} si no hay marcas nuevas.
+   Comprobar también que /invasion/scores sigue mostrando el histórico.
+
+PASO 3 — FRONTEND
+Copiar ranking.js, index.html, README.md y tests/ a la raíz de Invasión.
+No copiar cloudflare/ al sitio público (solo sirve para configurar el Worker).
+Conservar CNAME, settings.js, presence.js, imágenes y demás archivos.
+Publicar mediante git add . / git commit -m "feat: ranking por identidad" /
+git push origin main. El nuevo ranking añade /v2 a rankingEndpoint.
+
+PASO 4 — VALIDAR
+- Partida 1 con alias, partida 2 con mismo alias y menor puntuación:
+  una sola fila con la mejor marca.
+- Cambiar alias o personaje en el mismo navegador: misma identidad.
+- Otro navegador con el mismo alias: otra marca y código público distinto.
+- Una partida sin alias no crea ni envía un identificador.
+- Verificar que el contador de presencia y el ranking histórico funcionan.
+- Comprobar que cambiar de navegador o borrar datos crea nueva identidad.
+
+HISTÓRICO
+Los tres registros anteriores (y los futuros que lleguen a la ruta antigua)
+no se asignan automáticamente porque no tienen ID de navegador.
+El nuevo Salón de la fama empieza vacío. Los registros originales siguen
+en la tabla scores. No agrupamos por alias, ni borramos registros.
+Para recuperar un récord anterior, confirmar su pertenencia y la etiqueta
+pública del nuevo registro, y hacer una migración administrativa selectiva.
+El archivo cloudflare/02_importar_record_verificado.sql muestra el procedimiento.
+No ejecutar la plantilla sin sustituir sus marcadores.
+El código público visible NO es una credencial. No compartir el UUID privado.
+
+PRUEBAS
+node tests/ranking.cjs
+node tests/ranking-v2-worker.cjs (requiere Node 22.13+ con node:sqlite)
+Estas pruebas usan SQLite local y simulan DOM/D1. No se ha desplegado en
+Cloudflare ni modificado producción. No garantiza puntuaciones legítimas:
+la identidad evita duplicados de un navegador, no trampas ni multicuentas.
+Actualizar el aviso de privacidad del dominio principal.

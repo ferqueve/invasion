@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.6.1
+# Guerreros del Olimpo: Invasión — 2.7.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -145,3 +145,12 @@ Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser,
 - Prueba de presencia sin red: `node tests/presence.cjs`. Validar en producción con dos pestañas independientes, comenzar una partida en una de ellas y constatar la expiración tras cerrar/ocultar una pestaña durante dos minutos.
 - Esta actualización conserva ranking.js, presence.js, settings.js, CNAME y todos los recursos existentes.
 
+
+
+
+## Ranking por identidad de navegador (2.7)
+- Se crea un UUID aleatorio persistente únicamente cuando se inicia una partida con alias. Se guarda en localStorage. La API recibe el UUID por HTTPS, conserva su SHA-256 y solo publica un código de 12 caracteres derivado de la huella.
+- El servidor hace un UPSERT atómico por huella: conserva la mayor puntuación y el personaje y fase de esa marca (en empate, mayor fase); actualiza el alias al último enviado. Dos usuarios llamados igual se distinguen por el código público. El ranking contiene una sola fila por identidad, independientemente del personaje.
+- No sustituye una cuenta autenticada ni una validación del juego en servidor. Borrar almacenamiento, usar incógnito o cambiar de navegador genera otra identidad; un cliente modificado puede manipular sus puntajes. El código público no prueba identidad legal.
+- Ejecutar primero cloudflare/01_schema.sql en olimpo-db y añadir el handler de cloudflare/ranking-v2.js al Worker. El nuevo endpoint /invasion/scores/v2 no modifica la tabla scores ni el endpoint de presencia. Los resultados anteriores permanecen como histórico. No es seguro asociarlos automáticamente porque carecen del UUID; se puede migrar manualmente una marca cuya pertenencia esté confirmada.
+- Después de validar el endpoint nuevo, publicar los archivos de frontend. El ajuste de privacidad del dominio principal debe incluir el identificador persistente y su huella. Las partidas sin alias no generan un UUID ni publican.

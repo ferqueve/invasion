@@ -5,9 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
+const {webcrypto}=require('node:crypto');
+const PLAYER_KEY='disenoit.olympus.invasion.player-id.v1';
 
-function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
-    const nodes = new Map(), storage = new Map(), calls = [];
+function fixture({host='invasion.guerrerosdelolimpo.com', edition='own', storage=new Map(), blocked=false}={}) {
+    const nodes = new Map(), calls = [];
     const element = () => ({
         hidden:false, disabled:false, value:'', textContent:'', children:[], style:{},
         parentElement:{setAttribute(){}}, classList:{remove(){},toggle(){}},
@@ -28,13 +30,18 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
         addEventListener(){}, InvasionAds:{available:()=>adAvailable,mode:'demo',
             request:async()=>({completed:adResult})}};
     const context = {window,document:doc,location:{hostname:host},
-        localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),
+        crypto:webcrypto,localStorage:{getItem:k=>{if(blocked)throw Error("blocked");return storage.get(k)||null},setItem:(k,v)=>{if(blocked)throw Error("blocked");storage.set(k,v)},
             removeItem:k=>storage.delete(k)},AbortController,setTimeout,clearTimeout,
         console,fetch:async(url,opts)=>{
             calls.push({url,method:opts.method||'GET',body:opts.body});
             if(fail) throw Error('offline');
-            if(opts.method==='POST') entries.push(JSON.parse(opts.body));
-            return {ok:true,json:async()=>({success:true,scores:entries})};
+            if(opts.method==='POST') {
+                const {playerId,...entry}=JSON.parse(opts.body);
+                const prior=entries.find(e=>e.playerId===playerId);
+                if(!prior)entries.push({...entry,playerId,publicId:"AABBCCDDEEFF"});
+                else if(entry.score>prior.score)Object.assign(prior,entry);
+            }
+            return {ok:true,json:async()=>({success:true,scores:entries,publicId:"AABBCCDDEEFF"})};
         },
         Phaser:{Scene:class{},Math:{Vector2:class{},Distance:{Between:()=>200}},
           AUTO:0,Scale:{FIT:0,CENTER_BOTH:0},
@@ -65,6 +72,8 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
 (async()=>{
     let f=fixture();await tick();
     assert.equal(f.calls.length,1);
+    assert.ok(f.calls[0].url.endsWith('/invasion/scores/v2'));
+    assert.equal(f.storage.has(PLAYER_KEY),false);
     assert.match(f.get('ranking-load-status').textContent,/Todavía no/);
     const a=f.get('ranking-alias');
     a.value='!';let s=f.makeScene();s.begin();
@@ -80,10 +89,11 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
     s.score=450;s.wave=3;s.health=0;s.end(false);await tick();
     assert.equal(f.posts().length,1);
     assert.deepEqual(JSON.parse(f.posts()[0].body),
-        {player:'Guerrero Ñ',character:'Aster',score:450,level:3});
+        {player:'Guerrero Ñ',character:'Aster',score:450,level:3,playerId:f.storage.get(PLAYER_KEY)});
+    const originalId=f.storage.get(PLAYER_KEY);assert.match(originalId,/^[0-9a-f-]{36}$/);
     s.retry();s.toMenu();s.publishFinalScore();await tick();
     assert.equal(f.posts().length,1);
-    assert.equal(f.get('ranking-rows').children[0].children[1].textContent,'Guerrero Ñ');
+    assert.equal(f.get('ranking-rows').children[0].children[1].textContent,'Guerrero Ñ · #AABBCCDDEEFF');
     assert.equal(f.get('best').textContent,'0450');
     console.log('PASS: alias, invalid alias, failed revival, successful revival, final death, one POST, top 10 rendering, local best');
 
@@ -99,6 +109,7 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
 
     s=f.makeScene();s.begin();s.score=700;s.wave=5;s.end(true);await tick();
     assert.equal(f.posts().length,3);
+    assert.equal(JSON.parse(f.posts()[2].body).playerId,originalId);
     console.log('PASS: victory submits immediately');
 
     s=f.makeScene();s.begin();s.score=900;f.setFail(true);s.end(true);await tick();
@@ -108,6 +119,13 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
     s.retry();await tick();assert.equal(f.posts().length,4);
     console.log('PASS: API offline, local score survives, no duplicate retry');
 
+    const reopened=fixture({storage:f.storage});await tick();
+    s=reopened.makeScene();reopened.get('ranking-alias').value='Otro alias';s.begin();s.end(true);await tick();
+    assert.equal(JSON.parse(reopened.posts()[0].body).playerId,originalId);
+    const other=fixture();await tick();s=other.makeScene();other.get('ranking-alias').value='Otro alias';s.begin();s.end(true);await tick();
+    assert.notEqual(JSON.parse(other.posts()[0].body).playerId,originalId);
+    const blocked=fixture({blocked:true});await tick();s=blocked.makeScene();blocked.get('ranking-alias').value='Guerrero';s.begin();s.end(true);await tick();assert.equal(blocked.posts().length,0);assert.equal(s.phase,'ended');
+    console.log('PASS: UUID persisted across runs/reload and aliases, different browser, private fallback for blocked storage');
     f=fixture({host:'localhost'});await tick();
     s=f.makeScene();s.begin();s.end(true);await tick();
     assert.equal(f.calls.length,0);assert.equal(f.get('ranking-profile').hidden,true);
@@ -115,4 +133,5 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
     assert.equal(f.calls.length,0);
     console.log('PASS: local and portal builds never contact production endpoint');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
