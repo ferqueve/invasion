@@ -42,6 +42,8 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
           Input:{Keyboard:{JustDown:()=>false}}},
     };
     vm.runInNewContext(read('ranking.js'),context);
+    vm.runInNewContext(read('progression.js'),context);
+    vm.runInNewContext(read('sanctuary.js'),context);
     vm.runInNewContext(read('game.js'),context);
     function makeScene() {
         const s = new sceneClass();
@@ -113,3 +115,4 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own'}={}) {
     assert.equal(f.calls.length,0);
     console.log('PASS: local and portal builds never contact production endpoint');
 })().catch(e=>{console.error(e);process.exitCode=1});
+

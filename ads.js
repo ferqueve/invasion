@@ -25,7 +25,7 @@ if(mode==="gd"&&s.edition==="portal"&&typeof s.gameId==="string"&&s.gameId.trim(
  script.onerror=()=>{broken=true;ready=false;finish({completed:false,reason:"error"})};document.head.append(script);
 }
 function available(){return !pending&&(mode==="demo"&&dialog?.isConnected||mode==="gd"&&s.edition==="portal"&&ready&&!broken&&typeof window.gdsdk?.showAd==="function")}
-function request(kind){
+function request(kind,purpose="revive"){
  if(!["interstitial","rewarded"].includes(kind)||!available())return Promise.resolve({completed:false,reason:"unavailable"});
  return new Promise(resolve=>{
   pending={kind,resolve,rewarded:false};
@@ -37,7 +37,7 @@ function request(kind){
    const fail=reason=>{if(pending===task)finish({completed:false,reason})};
    if(![dialog,bar,ok,cancel,description].every(el=>el?.isConnected)){fail("simulation-unavailable");return}
    try{
-    description.textContent=kind==="rewarded"?"Completá la simulación para comprobar la reanimación.":"Pausa simulada entre fases. No genera ingresos.";
+    description.textContent=kind==="rewarded"?(purpose==="reroll"?"Completá la simulación para renovar las bendiciones. No genera ingresos.":"Completá la simulación para comprobar la reanimación."):"Pausa simulada entre fases. No genera ingresos.";
     bar.value=0;ok.disabled=true;
     ok.onclick=()=>{if(pending===task&&!ok.disabled&&bar.value>=3)finish({completed:true,reason:"demo"})};
     cancel.onclick=()=>fail("cancelled");
@@ -67,3 +67,4 @@ function request(kind){
 }
 window.InvasionAds=Object.freeze({mode,available,request});
 })();
+

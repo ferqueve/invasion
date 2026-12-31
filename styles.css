@@ -71,3 +71,24 @@ h1,.overlay h2{font-family:Georgia,'Times New Roman',serif;letter-spacing:-.035e
 .presence-widget[data-state="live"] .presence-total strong{color:#75d78a}
 .presence-status{color:var(--muted);font-size:11px;text-align:right}
 @media(max-width:600px){.presence-widget{padding:9px 10px;display:grid;gap:6px}.presence-metrics{gap:8px 13px}.presence-metric{font-size:11px;gap:4px}.presence-metric strong{font-size:16px}.presence-status{text-align:left;font-size:10px}}
+
+
+/* Paseo de los Inmortales: actions remain accessible outside the game canvas. */
+.sanctuary-panel{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px;background:#192b24;border-top:1px solid #78956b}
+.sanctuary-info{display:grid;gap:3px;min-width:0}
+.sanctuary-info strong{color:#e7e8bc;font-size:14px}
+.sanctuary-info small{color:#b0c3ac;font-size:12px}
+.sanctuary-panel .button{flex-shrink:0;font-size:13px;max-width:48%;white-space:normal}
+.upgrade-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 auto 12px}
+.upgrade-choice{background:#2d2938;color:#f8e5c2;border:1px solid #a787ba;border-radius:10px;min-width:0;padding:12px 8px;text-align:left}
+.upgrade-choice:hover{background:#443650;border-color:#dcbaef}
+.upgrade-choice strong{display:block;color:#ebdbfb;font-size:14px;line-height:1.2;margin-bottom:5px}
+.upgrade-choice span{display:block;font-size:12px;line-height:1.35;color:#e3d8c9}
+.overlay[data-mode=oracle] h2{font-size:clamp(28px,5vw,50px);margin:4px 0 8px}
+.overlay[data-mode=oracle] p{margin-bottom:10px}
+.overlay[data-mode=oracle] .overlay-panel{padding:12px;max-width:620px}
+@media(max-width:600px){
+ .sanctuary-panel{padding:8px 10px;gap:7px}.sanctuary-info strong{font-size:12px}.sanctuary-info small{font-size:10px}.sanctuary-panel .button{font-size:11px;padding:8px}
+ .upgrade-options{grid-template-columns:1fr;gap:4px;margin-bottom:5px}.upgrade-choice{padding:5px 8px;display:flex;align-items:center;gap:6px}.upgrade-choice strong{flex:1;font-size:11px;margin:0}.upgrade-choice span{flex:1.2;font-size:10px}
+ .overlay[data-mode=oracle] .overlay-panel{padding:3px}.overlay[data-mode=oracle] h2{font-size:25px;margin:2px 0 3px}.overlay[data-mode=oracle] p{font-size:11px;margin-bottom:5px}.overlay[data-mode=oracle] .button{font-size:11px;padding:6px 9px;margin:2px;min-width:0}
+}

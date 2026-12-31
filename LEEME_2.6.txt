@@ -1,0 +1,31 @@
+GUERREROS DEL OLIMPO: INVASIÓN — 2.6.0
+PASEO DE LOS INMORTALES
+
+Actualización incremental para ferqueve/invasion (versión 2.5.1).
+Extraer el ZIP en la raíz del repositorio, reemplazando los archivos
+incluidos. No borrar img/, vendor/, CNAME ni settings.js.
+Conservar el resto de archivos y cualquier configuración personalizada.
+
+Prueba:
+1. Iniciar una partida y superar la primera fase.
+2. Recorrer el patio sin enemigos, con flechas/WASD o cruceta.
+3. Acercarse a la fuente: botón contextual o Enter (+15 salud, una vez).
+4. Visitar el monumento ficticio. Leer su inscripción.
+5. Acercarse al Oráculo y elegir una de tres bendiciones gratuitas.
+   Si el modo demo está activo, antes de elegir probar una renovación
+   opcional, completada o cancelada. No genera ingresos.
+6. Acercarse al portal y entrar en la próxima fase.
+7. Verificar que la mejora se conserve durante la partida y se reinicie
+   al iniciar otra. Completar las cinco fases.
+8. Probar en PC y móvil antes del push definitivo.
+
+Pruebas lógicas (Node.js): node tests/smoke.cjs
+node tests/progression.cjs
+node tests/ranking.cjs
+El montaje real en navegador no fue comprobado en este entorno.
+Ranking, presencia y configuración de producción se conservan.
+Se sustituye el intersticial automático por la renovación voluntaria.
+Para probar publicidad real se requiere una integración aprobada.
+
+Publicación: git status, git add ., git commit -m "feat: Paseo de los Inmortales", git push origin main.
+Si el push indica fetch first, integrar primero con git pull --rebase.

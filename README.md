@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.5.1
+# Guerreros del Olimpo: Invasión — 2.6.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -14,11 +14,11 @@ Visitar http://localhost:8000. Phaser y todos los recursos necesarios están inc
 
 - Flechas / WASD: movimiento.
 - Espacio: lanzar energía al enemigo más cercano; si no hay enemigos, espera sin disparar.
-- Enter: iniciar, pausar, continuar o avanzar.
-- Escape: volver al menú.
+- Enter: iniciar, pausar, continuar o interactuar durante el paseo.
+- Escape: cerrar el Oráculo si está abierto; en el resto del juego, volver al menú.
 - Móvil: cruceta y botón ENERGÍA.
 - Cristal verde: +20 salud. Pasar de fase: +15.
-- El récord se almacena localmente con una clave nueva, independiente de la versión anterior.
+- El récord local mantiene la clave de la versión anterior.
 
 ## Personajes y progresión
 
@@ -38,7 +38,7 @@ Cada categoría usa un sprite diferente. Soldados, bronce y plata tienen 1, 2 y 
 
 Los seis personajes conservan sus imágenes originales. `motion.js` genera en memoria un atlas de 126 fotogramas a partir de `img/warriors.png`: reposo (4), marcha (6), ataque (4), daño (3) y carga de energía (4) por personaje. Son poses derivadas por deformación controlada y desplazamientos del arte, no dibujos nuevos de cada postura.
 
-La orientación horizontal se ajusta al desplazamiento y al disparo. Las animaciones usan el tiempo de juego, por lo que se congelan durante las pausas y anuncios. La generación del atlas tiene una alternativa automática con los sprites estáticos si no es posible crear la textura. No cambia atributos, velocidad, dimensiones de colisión, patrones de ataque, puntajes ni servicios externos.
+La orientación horizontal se ajusta al desplazamiento y al disparo. Las animaciones usan el tiempo de juego, por lo que se congelan durante las pausas y anuncios. La generación del atlas tiene una alternativa automática con los sprites estáticos si no es posible crear la textura. El atlas por sí solo no modifica la jugabilidad ni los servicios externos.
 
 Pruebas lógicas (Node.js):
 
@@ -56,6 +56,18 @@ node tests/presence.cjs
 - Los efectos son procedurales, sin nuevas imágenes ni dependencias. Los sprites de efectos no reciben cuerpos físicos ni cambian las reglas de combate. Si falta effects.js, se mantienen las eliminaciones sin los efectos.
 - Prueba lógica adicional: `node tests/effects.cjs`.
 
+## Paseo de los Inmortales (2.6)
+Después de las fases 1–4 y antes de la siguiente, el jugador entra en un patio tranquilo. No hay enemigos, proyectiles ni tiempo de combate. Se recorre con los mismos controles de movimiento. Acercarse a un lugar habilita la acción contextual (botón o Enter).
+- **Fuente:** recuperación de hasta 15 de salud, una sola vez por visita. Si se omite, se aplica automáticamente al salir por el portal, preservando la regla anterior.
+- **Oráculo:** tres opciones aleatorias y distintas; se elige una sola gratis. Cada bendición tiene un límite de rangos y se conserva para el resto de esa partida, incluso al revivir. La siguiente partida comienza sin bendiciones.
+- **Renovación:** un anuncio recompensado opcional por visita si el adaptador está disponible. Si se completa, se reemplazan las opciones priorizando aquellas que no estaban en la oferta anterior. Si se cancela o falla, se conservan las tres originales. No se repite el intento en esa visita. No hay anuncio obligatorio entre fases.
+- **Monumento:** Guardián sin nombre, personaje ficticio del mundo. No representa un donante real.
+- **Portal:** habilitado después de elegir una bendición. La quinta fase termina directamente en victoria; no agrega una sexta fase.
+- El patio se dibuja en Phaser usando los recursos originales existentes y formas geométricas (sin imágenes adicionales). Los elementos decorativos no son obstáculos físicos. Se regeneran obstáculos en la arena al retomar combate.
+- Las bendiciones se centralizan en `progression.js`: velocidad +12% por rango (2), cadencia −12% de intervalo por rango (2), doble disparo (1), +1 daño (1), reducción de daño 15% por rango (2), curación inmediata +25 (1), velocidad de proyectil +20% (1).
+- Ranking y presencia conservan sus endpoints y formatos. El puntaje histórico se conserva, pero la dificultad cambia con las bendiciones; una futura temporada podría separar los récords.
+- Prueba: `node tests/progression.cjs` y `node tests/smoke.cjs`.
+
 ## Recursos gráficos
 
 Los tres PNG son los originales generados para este prototipo. No hay dependencias de franquicias externas.
@@ -66,18 +78,17 @@ Los tres PNG son los originales generados para este prototipo. No hay dependenci
 | img/props.png | 1536 × 1024 | 6 objetos: roca, columna, olivo, energía azul, cristal de salud y energía roja |
 | img/temple.png | 1448 × 1086 | Mapa de patio del templo, relación 4:3 |
 
-Los dos atlas contienen 3 columnas × 2 filas de 512 píxeles por celda, con transparencia. Phaser carga cada celda por índice (0 a 5, de izquierda a derecha, de arriba abajo). Los personajes no tienen animaciones de caminar ni rotación de perspectiva todavía. Para agregar nuevos tipos de enemigos, ampliar el objeto TYPES y los pools de PHASES de game.js. No es necesario separar los PNG en archivos individuales.
+Los dos atlas contienen 3 columnas × 2 filas de 512 píxeles por celda, con transparencia. Phaser carga cada celda por índice (0 a 5, de izquierda a derecha, de arriba abajo). Los personajes tienen animaciones procedurales; no hay sprites direccionales dibujados por separado. Para agregar nuevos tipos de enemigos, ampliar el objeto TYPES y los pools de PHASES de game.js. No es necesario separar los PNG en archivos individuales.
 
 ## Publicidad
 
 La entrega está en modo de prueba, sin anuncios reales ni ingresos. Configurar `settings.js`:
 
-- `edition: "own", adMode: "demo"`: simula una pausa de tres segundos al terminar fases pares si se ha cumplido el mínimo de tiempo. Permite probar una reanimación voluntaria por partida con 50 puntos de salud. Cancelar no revive; cancelar un intersticial permite continuar.
-- Para probar pronto la transición publicitaria, ajustar temporalmente `adEveryPhases: 1` y `adMinGameplayMs: 0`.
+- `edition: "own", adMode: "demo"`: simula tres segundos para la renovación de opciones o la reanimación voluntaria. No genera ingresos. Ya no se utiliza el intersticial automático ni las opciones de configuración adEveryPhases/adMinGameplayMs. Cancelar no concede recompensas.
 - `edition: "own", adMode: "off"`: edición propia pública sin simulación. Configurar opcionalmente projectUrl con la URL HTTPS del RPG.
 - `edition: "portal", adMode: "gd", gameId: "ID_REAL"`: edición candidata para GameDistribution; solo tras aprobación y registro del juego. Elimina enlaces externos, desactiva GoatCounter y no habilita simulaciones.
 
-El módulo ads.js mantiene la misma lógica de la versión 2.1. La integración real y la gestión de consentimiento aún requieren validar el SDK, la cuenta, el identificador, los formatos de anuncios y la revisión de la plataforma. No enviar el modo demo a revisión.
+El adaptador mantiene la confirmación de recompensas y distingue los textos de simulación de reanimación y renovación. La integración real y la gestión de consentimiento aún requieren validar el SDK, la cuenta, el identificador, los formatos de anuncios y la revisión de la plataforma. No enviar el modo demo a revisión.
 
 Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistribution.com/developers/faq/
 
@@ -107,7 +118,7 @@ Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser,
 - El Worker debe permitir el origen de producción mediante CORS. CORS no autentica usuarios ni evita manipular puntajes. No ofrecer premios ni competición con dinero sin validaciones de partida en servidor, control de abuso y moderación. No usar nombres reales.
 - Revisar el aviso de privacidad del portal principal para incluir el ranking público y el tratamiento de datos de Cloudflare antes de promover el servicio.
 - Prueba de JavaScript sin red: `node tests/ranking.cjs`. Verificar en el dominio real una partida con alias (ganar o perder definitivamente), otra sin alias y una con reanimación. El ranking local muestra un aviso: el Worker no admite el origen localhost.
-- Esta actualización sustituye solo los archivos incluidos. No modificar CNAME, img, vendor ni ads.js. Mantener las configuraciones propias que hayan cambiado desde la versión base.
+- Esta actualización sustituye solo los archivos incluidos. No modificar CNAME, img ni vendor; ads.js se actualiza para el nuevo propósito de recompensa. Mantener las configuraciones propias que hayan cambiado desde la versión base.
 
 
 ## Presencia en tiempo real (2.4)
@@ -120,4 +131,5 @@ Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser,
 - Requiere la tabla presence y los endpoints del Worker ya configurados. Revisar el aviso de privacidad del dominio principal para indicar la presencia y el almacenamiento de identificadores anónimos de sesión.
 - El contador puede recibir sesiones falsas: no usarlo como medida de facturación, usuarios únicos o competiciones con premios. La API pública todavía requiere protección contra abuso.
 - Prueba de presencia sin red: `node tests/presence.cjs`. Validar en producción con dos pestañas independientes, comenzar una partida en una de ellas y constatar la expiración tras cerrar/ocultar una pestaña durante dos minutos.
-- Esta actualización conserva ranking.js, ads.js, CNAME y todos los recursos existentes.
+- Esta actualización conserva ranking.js, presence.js, settings.js, CNAME y todos los recursos existentes.
+
