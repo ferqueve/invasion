@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.9.0
+# Guerreros del Olimpo: Invasión — 2.9.1
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -94,8 +94,9 @@ Los dos atlas contienen 3 columnas × 2 filas de 512 píxeles por celda, con tra
 
 ## Publicidad
 
-La entrega está en modo de prueba, sin anuncios reales ni ingresos. Configurar `settings.js`:
+La entrega no muestra anuncios ni genera ingresos. Configurar `settings.js`:
 
+- `edition: "own", adMode: "free"` (actual): concede gratis una reanimación por partida y una renovación de bendiciones por visita al Oráculo. Al pasar a anuncios reales basta con cambiar el modo: el resto del código no depende de él.
 - `edition: "own", adMode: "demo"`: simula tres segundos para la renovación de opciones o la reanimación voluntaria. No genera ingresos. Ya no se utiliza el intersticial automático ni las opciones de configuración adEveryPhases/adMinGameplayMs. Cancelar no concede recompensas.
 - `edition: "own", adMode: "off"`: edición propia pública sin simulación. Configurar opcionalmente projectUrl con la URL HTTPS del RPG.
 - `edition: "portal", adMode: "gd", gameId: "ID_REAL"`: edición candidata para GameDistribution; solo tras aprobación y registro del juego. Elimina enlaces externos, desactiva GoatCounter y no habilita simulaciones.
@@ -109,7 +110,7 @@ Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistr
 1. Antes de copiar, guardar o hacer commit de las configuraciones propias existentes y preservar cualquier archivo CNAME.
 2. Copiar el contenido del ZIP a la raíz del repositorio independiente de Invasión (no al RPG principal ni al proyecto histórico invasionjap).
 3. Las seis imágenes antiguas `background.png`, `player.png`, `enemy.png`, `bullet.png`, `heart.png` y `obstacle.png` ya no se utilizan; se pueden retirar de img/ en este repo si se desea.
-4. En settings.js, establecer la configuración de anuncios deseada. Para una publicación sin anuncios reales elegir el modo off. El dominio de producción y el endpoint GoatCounter quedan vacíos hasta que se configure un sitio de analítica exclusivo.
+4. En settings.js, establecer la configuración de anuncios deseada. Para una publicación sin anuncios reales elegir el modo free (recompensas gratis) u off (sin recompensas). El dominio de producción y el endpoint GoatCounter quedan vacíos hasta que se configure un sitio de analítica exclusivo.
 5. Hacer commit y push. En Settings → Pages, publicar desde main y raíz.
 6. Configurar el subdominio definitivo y HTTPS cuando se decida el hostname. No se incluye CNAME inventado; preservar el real.
 7. Antes de la explotación comercial, revisar las condiciones del alojamiento.

@@ -52,5 +52,10 @@ function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i+
  p=win.InvasionAds.request('rewarded');event('SDK_REWARDED_WATCH_COMPLETE');event('SDK_GAME_START');assert.equal((await p).completed,true);
  p=win.InvasionAds.request('interstitial');event('AD_ERROR');assert.equal((await p).completed,false);
  console.log('PASS: SDK simulado, disponibilidad, confirmación de recompensa, error sin bloqueo.');
+ const adsFor=settings=>{const w={INVASION_SETTINGS:settings};vm.runInNewContext(read('ads.js'),{window:w,document:{getElementById:()=>null},setTimeout,clearTimeout,setInterval,clearInterval,performance});return w.InvasionAds};
+ const free=adsFor({edition:'own',adMode:'free'});
+ assert.equal(free.available(),true);assert.equal((await free.request('rewarded','revive')).completed,true);assert.equal(free.available(),true);
+ assert.equal(adsFor({edition:'portal',adMode:'free'}).available(),false);assert.equal(adsFor({edition:'own',adMode:'off'}).available(),false);
+ console.log('PASS: modo gratis en la edición propia, desactivado en portal.');
 })().catch(e=>{console.error(e);process.exitCode=1});
 

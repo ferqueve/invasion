@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const s=window.INVASION_SETTINGS||{};
-const mode=s.edition==="portal"&&s.adMode==="demo"?"off":s.adMode;
+const mode=s.edition==="portal"&&["demo","free"].includes(s.adMode)?"off":s.adMode;
 const dialog=document.getElementById("simulation-dialog");
 let pending=null,ready=false,broken=false;
 function finish(result){
@@ -24,9 +24,11 @@ if(mode==="gd"&&s.edition==="portal"&&typeof s.gameId==="string"&&s.gameId.trim(
  const script=document.createElement("script");script.src="https://html5.api.gamedistribution.com/main.min.js";script.async=true;
  script.onerror=()=>{broken=true;ready=false;finish({completed:false,reason:"error"})};document.head.append(script);
 }
-function available(){return !pending&&(mode==="demo"&&dialog?.isConnected||mode==="gd"&&s.edition==="portal"&&ready&&!broken&&typeof window.gdsdk?.showAd==="function")}
+function available(){return !pending&&(mode==="free"||mode==="demo"&&dialog?.isConnected||mode==="gd"&&s.edition==="portal"&&ready&&!broken&&typeof window.gdsdk?.showAd==="function")}
 function request(kind,purpose="revive"){
  if(!["interstitial","rewarded"].includes(kind)||!available())return Promise.resolve({completed:false,reason:"unavailable"});
+ // Until real ads exist: the reward is granted at once, with the same limits per run.
+ if(mode==="free")return Promise.resolve({completed:true,reason:"free"});
  return new Promise(resolve=>{
   pending={kind,resolve,rewarded:false};
   if(mode==="demo"){

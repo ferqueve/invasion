@@ -79,6 +79,7 @@ function setOverlay(kicker,title,description,action,secondaryAction=null,results
  if(results)for(const [label,value] of results){const item=document.createElement("div"),labelEl=document.createElement("span"),valueEl=document.createElement("strong");labelEl.textContent=label;valueEl.textContent=value;item.append(labelEl,valueEl);$("results").append(item)}
  $("hero-selector").hidden=true;$("upgrade-options").hidden=true;reward.hidden=true;reward.disabled=false;primary.disabled=false;primary.textContent=action;secondary.hidden=!secondaryAction;secondary.textContent=secondaryAction||"";overlay.hidden=false;
 }
+const rewardLabel=action=>ad.mode==="free"?action[0].toUpperCase()+action.slice(1)+" gratis":(ad.mode==="demo"?"Probar":"Ver")+" anuncio y "+action;
 // While playing only the arena remains, sized to fit the window.
 function setPlaying(on){
  if(document.body?.classList.contains("playing")===on)return;
@@ -431,7 +432,7 @@ class InvasionScene extends Phaser.Scene{
   }
   primary.onclick=()=>this.closeOracle();
   if(!r.rerollAttempted&&ad?.available()){
-   reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y renovar opciones":"Ver anuncio y renovar opciones";
+   reward.hidden=false;reward.textContent=rewardLabel("renovar opciones");
    reward.onclick=()=>this.rerollOptions();
   }
  }
@@ -497,7 +498,7 @@ class InvasionScene extends Phaser.Scene{
   if(this.finished)return;this.finished=true;this.phase="ended";presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
-  if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive();ranking?.pendingRevival(this.finalScore())}
+  if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=rewardLabel("revivir");reward.onclick=()=>this.tryRevive();ranking?.pendingRevival(this.finalScore())}
   else this.publishFinalScore();
  }
  direction(){
