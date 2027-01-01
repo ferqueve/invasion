@@ -147,3 +147,9 @@ h1,.overlay h2{font-family:Georgia,'Times New Roman',serif;letter-spacing:-.035e
 }
 /* El menú se muestra completo, sin desplazamiento interno */
 body:not(.playing) .stage{max-height:none}
+
+/* Teléfono vertical: la arena aprovecha todo el alto libre (2.10) */
+@media(max-width:600px) and (pointer:coarse){
+ .playing .arena{height:calc(100vh - 16px);height:calc(100dvh - 16px)}
+ .playing .arena .stage,.playing .arena:has(.overlay:not([hidden])) .stage{aspect-ratio:auto;flex:1 1 0;height:auto;min-height:0}
+}

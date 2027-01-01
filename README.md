@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.9.1
+# Guerreros del Olimpo: Invasión — 2.10.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -119,6 +119,12 @@ Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistr
 
 Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser, DOM y SDK, sin red). Validar también con una partida real en el navegador y en móvil. El nivel de dificultad, las animaciones, los mapas adicionales, las traducciones y los anuncios reales quedan pendientes.
 
+
+## Cámara en teléfonos (2.10)
+
+- En pantallas táctiles chicas la cámara sigue al guerrero con la arena a casi el doble de tamaño (`CLOSE_UP` en camera.js). En computadoras y tabletas grandes se ve la arena completa, como antes. Las reglas son las mismas.
+- Flechas en los bordes para lo que queda fuera de la vista: enemigos (crema), jefe (dorada y más grande), ataque en preparación (rosa) y cristales de salud (verde). En el paseo señalan la fuente, el Oráculo, la estatua y el portal.
+- Prueba: `node tests/camera.cjs`.
 
 ## Navegación, pantalla y límites (2.9)
 

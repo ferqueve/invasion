@@ -33,7 +33,7 @@ const ranking=window.InvasionRanking;
 const presence=window.InvasionPresence;
 const motion=window.InvasionMotion;
 const effects=window.InvasionEffects;
-const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, navigation=window.InvasionNavigation, room=window.InvasionRoom;
+const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, navigation=window.InvasionNavigation, camera=window.InvasionCamera, room=window.InvasionRoom;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -84,8 +84,24 @@ const rewardLabel=action=>ad.mode==="free"?action[0].toUpperCase()+action.slice(
 function setPlaying(on){
  if(document.body?.classList.contains("playing")===on)return;
  document.body?.classList.toggle("playing",on);
- window.scrollTo?.(0,0);scene?.scale?.refresh();
+ window.scrollTo?.(0,0);applyView();
 }
+// Phones get a close-up that follows the player; elsewhere the whole arena is shown.
+let currentView=null;
+function applyView(){
+ const main=scene?.cameras?.main,stage=$("stage");if(!main||!game.scale)return;
+ const touchScreen=Boolean(window.matchMedia?.("(pointer:coarse)").matches);
+ const v=camera&&document.body.classList.contains("playing")?camera.view(stage.clientWidth,stage.clientHeight,{touch:touchScreen,ratio:window.devicePixelRatio||1}):null;
+ const width=v?.width??WIDTH,height=v?.height??HEIGHT;
+ currentView=v;
+ // The container may have just changed: measure it now instead of at Phaser's next check.
+ game.scale.getParentBounds();
+ if(game.scale.width!==width||game.scale.height!==height)game.scale.setGameSize(width,height);else game.scale.refresh();
+ main.setZoom(v?.zoom??1);
+ if(v)main.setBounds(0,0,WIDTH,HEIGHT).startFollow(scene.player);
+ else main.stopFollow().removeBounds().setScroll(0,0);
+}
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{if(scene)applyView()}).observe($("stage"));
 function syncHud(s){
  $("score").textContent=pad(s.score);$("health-value").textContent=s.health;
  $("health-fill").style.width=s.health+"%";$("health-fill").style.background=s.health>55?"#79c975":s.health>25?"#e2b452":"#ec7166";
@@ -112,6 +128,7 @@ class InvasionScene extends Phaser.Scene{
  create(){
   scene=this;clearTouch();this.events.once("shutdown",()=>this.closeRoom());delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;
   if(this.failedAsset){this.phase="error";setOverlay("ERROR DE RECURSOS","Faltan gráficos","No se pudo cargar: "+this.failedAsset+". Verificá la carpeta img.","Recargar");primary.onclick=()=>location.reload();return}
+  this.physics.world.setBounds(0,0,WIDTH,HEIGHT);
   this.add.image(WIDTH/2,HEIGHT/2,"temple").setDisplaySize(WIDTH,HEIGHT).setDepth(-20);
   this.add.rectangle(WIDTH/2,HEIGHT/2,WIDTH,HEIGHT,0x27190b,.12).setDepth(-10);
   this.motionReady=Boolean(motion?.install(this));
@@ -128,6 +145,7 @@ class InvasionScene extends Phaser.Scene{
    art.fillStyle(0xffffff,1).fillCircle(16,16,4);
    art.generateTexture("hostile-energy",32,32);art.destroy();
   }
+  this.guides=this.add.graphics().setDepth(7);
   this.placeObstacles();
   this.cursors=this.input.keyboard.createCursorKeys();
   const keys=Phaser.Input.Keyboard.KeyCodes;
@@ -140,7 +158,7 @@ class InvasionScene extends Phaser.Scene{
   this.physics.add.overlap(this.player,this.enemyBullets,this.hitEnemyBullet,null,this);
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
   syncHud(this);
-  this.phase="menu";setPlaying(false);presence?.setState("menu");ranking?.openMenu();this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  this.phase="menu";setPlaying(false);applyView();presence?.setState("menu");ranking?.openMenu();this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo en cinco fases, o visitá el paseo social. Allí, tu alias y personaje son visibles para quienes estén de visita.","Jugar","Visitar el paseo");
   $("hero-selector").hidden=false;
   primary.onclick=()=>this.begin();secondary.onclick=()=>this.openSocial();
@@ -501,6 +519,25 @@ class InvasionScene extends Phaser.Scene{
   if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=rewardLabel("revivir");reward.onclick=()=>this.tryRevive();ranking?.pendingRevival(this.finalScore())}
   else this.publishFinalScore();
  }
+ // Arrows at the edge of the close-up: enemies, boss, attacks being charged and crystals;
+ // during the break, the places to visit.
+ drawGuides(){
+  const g=this.guides;if(!g)return;
+  g.clear();const v=currentView;if(!v)return;
+  const c=camera.center(this.player.x,this.player.y,v),found=[];
+  const look=(x,y,color,size)=>{const a=camera.arrow(x,y,c,v);if(a)found.push({...a,color,size})};
+  if(this.phase==="sanctuary")for(const p of sanctuary.spots)look(p.x,p.y,0x1fb8ad,13);
+  else{
+   for(const e of this.enemies.getChildren())if(e.active)look(e.x,e.y,e.chargeUntil!==null?0xff92df:e.isBoss?0xffdb69:0xf4cc95,e.isBoss?16:9);
+   for(const h of this.hearts.getChildren())if(h.active)look(h.x,h.y,0x79e07a,8);
+  }
+  // Farthest first, so that the closest threat is drawn on top.
+  for(const a of found.sort((p,q)=>q.distance-p.distance)){
+   const cos=Math.cos(a.angle),sin=Math.sin(a.angle),at=(f,s)=>[a.x+(cos*f-sin*s)*a.size,a.y+(sin*f+cos*s)*a.size];
+   const points=[...at(1,0),...at(-.7,.8),...at(-.7,-.8)];
+   g.fillStyle(a.color,.95).fillTriangle(...points).lineStyle(2,0x17100c,.9).strokeTriangle(...points);
+  }
+ }
  direction(){
   const held=name=>this.cursors[name].isDown||this.keys[name].isDown;
   const dx=Number(held("right"))-Number(held("left")),dy=Number(held("down"))-Number(held("up"));
@@ -526,7 +563,7 @@ class InvasionScene extends Phaser.Scene{
    this.player.body.setVelocity(dx/length*this.stats().speed,dy/length*this.stats().speed);
    this.rest.clock+=Math.min(delta,100);if(this.motionReady)motion.tick(this.player,this.rest.clock,Boolean(dx||dy),dx);
    const before=this.rest.near;const next=sanctuary.nearby(this.player.x,this.player.y);if(next!==before)this.rest.notice="";
-   this.updateSanctuaryPanel();return;
+   this.updateSanctuaryPanel();this.drawGuides();return;
   }
   if(this.phase!=="running")return;
   this.elapsed+=Math.min(delta,100);this.player.setAlpha(this.elapsed<this.invulnerableUntil&&Math.floor(this.elapsed/100)%2===0?.45:1);
@@ -544,7 +581,7 @@ class InvasionScene extends Phaser.Scene{
   this.animateWarriors(dx,dy);
   for(const b of this.enemyBullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>5000))b.destroy();
   for(const b of this.bullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>2300))b.destroy();
-  syncHud(this);this.checkPhaseClear();
+  this.drawGuides();syncHud(this);this.checkPhaseClear();
  }
 }
 pauseBtn.addEventListener("click",()=>scene?.togglePause());
