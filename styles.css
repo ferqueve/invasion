@@ -155,3 +155,8 @@ body:not(.playing) .stage{max-height:none}
 }
 
 .sanctuary-info .phase-bonus{color:#f3d784;font-weight:700}
+
+/* Frame-driven scene change: don't resize the arena or disturb touch controls. */
+.scene-transition{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#090706;color:#f4d592;text-align:center;padding:14px;gap:8px;opacity:0;pointer-events:auto}
+.scene-transition strong{font:700 clamp(24px,5vw,48px)/1.1 Georgia,'Times New Roman',serif}
+.scene-transition span{font-size:clamp(12px,2vw,17px);color:#e4d3bc}

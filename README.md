@@ -1,6 +1,13 @@
-# Guerreros del Olimpo: Invasión — 2.12.1
+# Guerreros del Olimpo: Invasión — 2.13.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
+
+## Novedades 2.13.0
+
+- Transición de 1,45 s entre combate y Paseo: cartel de fase superada con bonificadores, fundido a negro y entrada al nuevo escenario. El portal usa el mismo fundido al volver al combate. No corre el reloj ni la física durante la transición.
+- Fuente, Oráculo, estatua y portal desplazados hacia los extremos del camino; sus zonas de interacción y arte alternativo acompañan las nuevas posiciones.
+- Frases originales ocasionales de los enemigos de bronce y de plata al preparar un ataque visible. Una sola frase a la vez, con un mínimo de cinco segundos entre ellas; los jefes mantienen prioridad.
+- No cambia la API, el ranking, los bonificadores, las imágenes ni la configuración de publicidad.
 
 ## Ejecutar localmente
 

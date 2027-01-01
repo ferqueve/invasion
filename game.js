@@ -34,7 +34,7 @@ const presence=window.InvasionPresence;
 const motion=window.InvasionMotion;
 const effects=window.InvasionEffects;
 const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, navigation=window.InvasionNavigation, camera=window.InvasionCamera, room=window.InvasionRoom;
-const guard=window.InvasionBossShield, scoring=window.InvasionScoring, dialogue=window.InvasionDialogue;
+const guard=window.InvasionBossShield, scoring=window.InvasionScoring, dialogue=window.InvasionDialogue, transition=window.InvasionTransition;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -115,7 +115,7 @@ function rememberBest(score){if(score>best){best=score;try{localStorage.setItem(
 if(typeof Phaser==="undefined"){setOverlay("NO DISPONIBLE","No se pudo cargar Phaser","Comprobá tu conexión y volvé a cargar la página.","Recargar");primary.onclick=()=>location.reload();return}
 class InvasionScene extends Phaser.Scene{
  constructor(){super({key:"invasion"})}
- init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.phaseStartedAt=0;this.phaseBonuses=[];this.speedBonus=0;this.healthBonus=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;this.roomClient=null;this.roomMoving=false;this.pausedFrom="running";this.walls=[];this.solid=null;this.path=null;}
+ init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.phaseStartedAt=0;this.phaseBonuses=[];this.speedBonus=0;this.healthBonus=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;this.roomClient=null;this.roomMoving=false;this.pausedFrom="running";this.walls=[];this.solid=null;this.path=null;this.transit=null;this.eliteDialogue=dialogue.createElite();}
  preload(){
    this.load.image("temple","img/temple.webp");
    this.load.spritesheet("warriors","img/warriors.webp",{frameWidth:512,frameHeight:512});
@@ -127,7 +127,7 @@ class InvasionScene extends Phaser.Scene{
    });
  }
  create(){
-  scene=this;clearTouch();this.events.once("shutdown",()=>this.closeRoom());delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;
+  scene=this;clearTouch();this.events.once("shutdown",()=>{this.closeRoom();this.resetTransition()});this.resetTransition();delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;
   if(this.failedAsset){this.phase="error";setOverlay("ERROR DE RECURSOS","Faltan gráficos","No se pudo cargar: "+this.failedAsset+". Verificá la carpeta img.","Recargar");primary.onclick=()=>location.reload();return}
   this.physics.world.setBounds(0,0,WIDTH,HEIGHT);
   this.add.image(WIDTH/2,HEIGHT/2,"temple").setDisplaySize(WIDTH,HEIGHT).setDepth(-20);
@@ -148,7 +148,7 @@ class InvasionScene extends Phaser.Scene{
   }
   this.guides=this.add.graphics().setDepth(7);
   this.shieldArt=this.add.graphics().setDepth(5);
-  this.bossFeedback=dialogue.mount(this);
+  this.bossFeedback=dialogue.mount(this);this.eliteFeedback=dialogue.mountElite(this);
   this.placeObstacles();
   this.cursors=this.input.keyboard.createCursorKeys();
   const keys=Phaser.Input.Keyboard.KeyCodes;
@@ -208,8 +208,8 @@ class InvasionScene extends Phaser.Scene{
   if(this.phase==="running"||this.phase==="sanctuary"&&!this.rest?.social){this.pausedFrom=this.phase;this.roomMoving=false;this.phase="paused";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.textContent="Continuar";setOverlay("EN PAUSA","Pausa","La partida está detenida. Continuá cuando quieras.","Continuar","Volver al menú");primary.onclick=()=>this.togglePause();secondary.onclick=()=>this.toMenu()}
   else if(this.phase==="paused"){clearTouch();this.phase=this.pausedFrom;this.physics.resume();overlay.hidden=true;pauseBtn.textContent="Pausa"}
  }
- toMenu(){if(this.phase==="ad")return;this.closeRoom();presence?.setState("menu");if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:false})}
- retry(){if(this.phase==="ad")return;this.closeRoom();if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:true})}
+ toMenu(){if(["ad","transition"].includes(this.phase))return;this.closeRoom();presence?.setState("menu");if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:false})}
+ retry(){if(["ad","transition"].includes(this.phase))return;this.closeRoom();if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:true})}
  spawnEnemy(boss=false){
   if(this.bossDefeated||(boss&&this.boss?.active))return;
   const side=Phaser.Math.Between(0,3);let x,y;
@@ -223,7 +223,7 @@ class InvasionScene extends Phaser.Scene{
   e.body.setSize(e.width*.56,e.height*.72,true);
   e.hp=e.maxHp=type.hp;e.speed=type.speed+(boss?0:(this.wave-1)*5);e.damage=type.damage;e.points=type.points;e.isBoss=boss;
   e.attack=boss?BOSS_ATTACKS[this.wave-1]:type.attack;
-  e.ranged=Boolean(type.ranged);
+  e.ranged=Boolean(type.ranged);e.eliteKind=type===TYPES.bronze?"bronze":type===TYPES.silver?"silver":null;
   e.baseTint=type.tint;
   e.nextAttack=this.elapsed+(boss?700:Phaser.Math.Between(1800,3600));
   e.chargeUntil=null;e.burstRemaining=0;e.patternIndex=0;
@@ -295,7 +295,7 @@ class InvasionScene extends Phaser.Scene{
    e.body.setVelocity(0);
    const label={single:"¡ENERGÍA!",burst:"¡RÁFAGA!",fan:"¡ABANICO!",radial:"¡RADIAL!"}[e.chargedPattern];
    dialogue.announce(e.feedback??=dialogue.create(),label,this.elapsed,Math.max(850,a.warning),"attack");
-  }
+  }else if(!this.boss?.active&&!this.hidden(e))dialogue.offerElite(this.eliteDialogue,e,now,this.visibleBounds());
  }
  hitEnemyBullet(player,bullet){
   if(this.phase!=="running"||!bullet.active)return;
@@ -411,11 +411,41 @@ class InvasionScene extends Phaser.Scene{
  }
  completePhase(){
   if(this.phase!=="running")return;
-  this.enterPaseo(false,this.rankingAlias);
+  const b=this.phaseBonuses[this.wave-1];
+  this.startTransition("¡Fase superada!",b?"Rapidez +"+b.speed+" · Salud +"+b.health+" · Total +"+b.total:"Paseo de los Inmortales","sanctuary",()=>this.enterPaseo(false,this.rankingAlias,true));
  }
- enterPaseo(social,alias){
+ resetTransition(){
+  this.transit=null;$("scene-transition").hidden=true;$("scene-transition").style.opacity="0";
+ }
+ startTransition(title,detail,destination,swap){
+  if(this.transit)return;
+  this.transit={clock:0,swapped:false,destination,swap};
+  this.phase="transition";this.roomMoving=false;this.physics.pause();this.player.body.setVelocity(0);clearTouch();
+  pauseBtn.disabled=true;$("sanctuary-action").disabled=true;
+  $("scene-transition-title").textContent=title;$("scene-transition-detail").textContent=detail;
+  const panel=$("scene-transition");panel.style.opacity="0";panel.hidden=false;
+ }
+ advanceTransition(delta){
+  const t=this.transit;if(!t)return;
+  const next=t.clock+Math.max(0,Math.min(delta,100));
+  // Guarantee one fully opaque frame even when a frame crosses the swap threshold.
+  t.clock=!t.swapped&&next>=transition.SWAP?transition.SWAP:next;
+  const f=transition.frame(t.clock);
+  const panel=$("scene-transition");panel.style.opacity=String(f.opacity);
+  if(f.swap&&!t.swapped){
+   t.swapped=true;t.swap();this.phase="transition";this.guides?.clear();$("sanctuary-action").disabled=true;
+  }
+  if(f.done){
+   this.phase=t.destination;this.resetTransition();
+   pauseBtn.disabled=this.phase!=="running";
+   if(this.phase==="sanctuary")this.updateSanctuaryPanel();
+   this.physics.resume();this.drawGuides();syncHud(this);
+   if(document.hidden&&this.phase==="running")this.togglePause();
+  }
+ }
+ enterPaseo(social,alias,deferResume=false){
   this.phase="sanctuary";this.rest={social,offered:social?[]:progression.choices(this.upgrades),chosen:null,healed:false,rerollAttempted:false,clock:this.elapsed,notice:"",near:null};
-  this.shieldArt?.clear();this.bossFeedback?.clear();
+  this.shieldArt?.clear();this.bossFeedback?.clear();this.clearElite();
   const bonus=social?null:this.phaseBonuses[this.wave-1],bonusLabel=$("phase-bonus");
   bonusLabel.hidden=!bonus;
   bonusLabel.textContent=bonus?"Bono de fase: rapidez +"+bonus.speed+" · salud +"+bonus.health+" = +"+bonus.total:"";
@@ -429,7 +459,7 @@ class InvasionScene extends Phaser.Scene{
   try{this.roomClient=room?.mount(this,alias,this.hero.name)||null}
   catch(error){this.roomClient=null;console.warn("Sala social no disponible. El paseo sigue en modo individual.")}
   if(!this.roomClient)$("room-status").textContent="Paseo en modo individual";
-  this.updateSanctuaryPanel();this.physics.resume();syncHud(this);
+  this.updateSanctuaryPanel();if(!deferResume)this.physics.resume();syncHud(this);
  }
  closeRoom(){
   const connection=this.roomClient;this.roomClient=null;this.roomMoving=false;
@@ -515,12 +545,16 @@ class InvasionScene extends Phaser.Scene{
  nextPhase(){
   if(this.phase!=="sanctuary"||this.rest?.social||!this.rest?.chosen||sanctuary.nearby(this.player.x,this.player.y)!=="portal")return;
   // Guarantee the previous +15 transition recovery even if the fountain was skipped.
-  this.healAtFountain();this.closeRoom();
+  this.healAtFountain();
+  this.startTransition("Fase "+(this.wave+1),PHASES[this.wave].name,"running",()=>this.prepareNextPhase());
+ }
+ prepareNextPhase(){
+  this.closeRoom();
   for(const o of this.sanctuaryObjects)o.destroy();this.sanctuaryObjects=[];this.rest=null;
   this.wave++;this.phaseStartedAt=this.elapsed;this.kills=0;this.boss=null;this.bossDefeated=false;
   this.placeObstacles();this.player.body.reset(WIDTH/2,HEIGHT/2);this.resetMotion(this.player,this.hero.frame);this.invulnerableUntil=this.elapsed+1000;
   this.nextEnemy=this.elapsed+950;this.nextHeart=this.elapsed+7000;this.nextShot=this.elapsed;
-  this.phase="running";clearTouch();overlay.hidden=true;delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;this.physics.resume();pauseBtn.disabled=false;syncHud(this);
+  this.phase="running";clearTouch();this.clearElite();overlay.hidden=true;delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;syncHud(this);
  }
  async tryRevive(){
   if(this.phase!=="ended"||this.health!==0||this.revived||!ad?.available())return;
@@ -551,7 +585,7 @@ class InvasionScene extends Phaser.Scene{
  }
  finalScore(){return {player:this.rankingAlias,character:this.hero.name,score:this.score,level:this.wave}}
  end(victory){
-  if(this.finished)return;this.finished=true;this.phase="ended";this.shieldArt?.clear();this.bossFeedback?.clear();presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  if(this.finished)return;this.finished=true;this.phase="ended";this.shieldArt?.clear();this.bossFeedback?.clear();this.clearElite();presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   const tally=" Combate: "+(this.score-this.speedBonus-this.healthBonus)+" · Rapidez: +"+this.speedBonus+" · Salud: +"+this.healthBonus+".";
   setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",(victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron.")+tally,"Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
@@ -570,10 +604,16 @@ class InvasionScene extends Phaser.Scene{
    g.lineStyle(width,color,opacity*alpha).beginPath().arc(e.x,e.y,r,a-guard.HALF_ANGLE,a+guard.HALF_ANGLE,false).strokePath();
   }
  }
- drawBossFeedback(){
-  if(!this.bossFeedback)return;
+ visibleBounds(){
   const center=currentView?camera.center(this.player.x,this.player.y,currentView):null;
-  this.bossFeedback.render(this.boss,this.elapsed,dialogue.bounds(currentView,center));
+  return dialogue.bounds(currentView,center);
+ }
+ clearElite(){this.eliteDialogue=dialogue.createElite();this.eliteFeedback?.clear()}
+ drawBossFeedback(){
+  const v=this.visibleBounds();
+  this.bossFeedback?.render(this.boss,this.elapsed,v);
+  if(this.boss?.active)this.eliteFeedback?.clear();
+  else this.eliteFeedback?.render(this.eliteDialogue,this.elapsed,v);
  }
  // Arrows at the edge of the close-up: enemies, boss, attacks being charged and crystals;
  // during the break, the places to visit.
@@ -602,6 +642,7 @@ class InvasionScene extends Phaser.Scene{
   return {dx:touch.x,dy:touch.y};
  }
  update(_time,delta){
+  if(this.phase==="transition"){this.advanceTransition(delta);return}
   if(this.roomClient){
    try{this.roomClient.tick(delta,this.phase==="sanctuary"&&this.roomMoving)}
    catch(error){this.closeRoom();$("room-status").textContent="Paseo en modo individual"}

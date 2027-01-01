@@ -39,3 +39,16 @@ boss.x=100;mounted.render(boss,8000,mobile);assert.equal(shapes.length,0);
 mounted.clear();assert.ok(texts.every(t=>!t.visible));
 mounted.destroy();assert.ok(graphics.destroyed&&texts.every(t=>t.destroyed));
 console.log("PASS: independent channels, cooldown, attack warning priority, block once per shield, replacing damage, camera edges, health bar and cleanup.");
+
+const elite=d.createElite(),bronze={active:true,eliteKind:"bronze",x:400,y:300},silver={active:true,eliteKind:"silver",x:500,y:300};
+assert.equal(d.offerElite(elite,{...bronze,eliteKind:null},0,undefined,()=>0),false);
+assert.equal(d.offerElite(elite,{...bronze,x:900},0,undefined,()=>0),false);
+assert.equal(d.offerElite(elite,bronze,0,undefined,()=>.9),false);
+assert.equal(d.offerElite(elite,bronze,0,undefined,()=>0),true);
+assert.ok(d.currentElite(elite,100));
+assert.equal(d.offerElite(elite,silver,500,undefined,()=>0),false);
+assert.equal(d.currentElite(elite,d.ELITE_DURATION),null);
+bronze.active=false;assert.equal(d.currentElite(elite,100),null);
+assert.equal(d.offerElite(elite,silver,d.ELITE_COOLDOWN,undefined,()=>0),true);
+assert.match(d.currentElite(elite,d.ELITE_COOLDOWN).text,/alcanzarme/);
+console.log("PASS: frases de élite visibles, aleatorias y con cooldown global.");

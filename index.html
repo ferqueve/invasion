@@ -7,7 +7,7 @@
 <meta name="description" content="Guerreros del Olimpo: Invasión. Elegí tu guerrero y defendé los templos de las cinco oleadas.">
 <title>Guerreros del Olimpo: Invasión</title>
 <link rel="icon" type="image/webp" sizes="256x256" href="img/logo.webp">
-<link rel="stylesheet" href="styles.css?v=2.12.0">
+<link rel="stylesheet" href="styles.css?v=2.13.0">
 <script defer src="vendor/phaser.min.js"></script>
 <script defer src="settings.js?v=2.9.1"></script>
 <script defer src="ads.js?v=2.9.1"></script>
@@ -16,14 +16,15 @@
 <script defer src="motion.js?v=2.5.0"></script>
 <script defer src="effects.js?v=2.5.1"></script>
 <script defer src="progression.js?v=2.6.0"></script>
-<script defer src="sanctuary.js?v=2.8.2"></script>
+<script defer src="sanctuary.js?v=2.13.0"></script>
 <script defer src="room.js?v=2.8.1"></script>
 <script defer src="navigation.js?v=2.11.0"></script>
 <script defer src="camera.js?v=2.10.0"></script>
 <script defer src="boss-shield.js?v=2.12.0"></script>
 <script defer src="scoring.js?v=2.12.0"></script>
-<script defer src="dialogue.js?v=2.12.1"></script>
-<script defer src="game.js?v=2.12.1"></script>
+<script defer src="dialogue.js?v=2.13.0"></script>
+<script defer src="transition.js?v=2.13.0"></script>
+<script defer src="game.js?v=2.13.0"></script>
 <script async
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2134972300179609"
     crossorigin="anonymous">
@@ -71,6 +72,9 @@
           <button type="button" class="hero-choice selected" data-hero="aster" aria-pressed="true"><span class="hero-art aster" aria-hidden="true"></span><span><strong>Aster</strong><small>Velocidad</small></span></button>
           <button type="button" class="hero-choice" data-hero="nerea" aria-pressed="false"><span class="hero-art nerea" aria-hidden="true"></span><span><strong>Nerea</strong><small>Cadencia de ataque</small></span></button>
         </div><div class="result-grid" id="results" hidden></div><div id="upgrade-options" class="upgrade-options" hidden aria-label="Bendiciones disponibles"></div><button id="primary" class="button play" type="button" disabled>Preparando…</button><button id="reward" class="button reward" type="button" hidden>Ver anuncio y revivir</button><button id="secondary" class="button outline" type="button" hidden>Volver al inicio</button><p id="ranking-submit-status" class="ranking-status" role="status" aria-live="polite" hidden></p></div>
+      </div>
+      <div id="scene-transition" class="scene-transition" role="status" aria-live="polite" hidden>
+        <strong id="scene-transition-title"></strong><span id="scene-transition-detail"></span>
       </div>
     </div>
     <section id="sanctuary-panel" class="sanctuary-panel" hidden aria-label="Paseo de los Inmortales">

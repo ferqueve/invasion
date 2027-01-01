@@ -20,14 +20,25 @@ ctx.window.InvasionSanctuary={...ctx.window.InvasionSanctuary,build:()=>[{destro
 vm.runInNewContext(read('boss-shield.js'),ctx);
 vm.runInNewContext(read('scoring.js'),ctx);
 vm.runInNewContext(read('dialogue.js'),ctx);
+vm.runInNewContext(read('transition.js'),ctx);
 vm.runInNewContext(read('game.js'),ctx);
 const s=new SceneClass();
 s.init({});s.player=sprite(400,300);s.enemies=group();s.bullets=group();s.hearts=group();s.enemyBullets=group();s.obstacles=group();s.physics={pause(){s.paused=true},resume(){s.paused=false},moveToObject(){}};s.floatText=()=>{};s.phase='menu';s.begin();
 function shoot(e){s.hitBullet(s.bullets.create(0,0),e)}
 function at(id){const p=ctx.window.InvasionSanctuary.spots.find(p=>p.id===id);s.player.x=p.x;s.player.y=p.y}
 function oracle(){at("oracle");s.interactSanctuary();assert.equal(s.phase,"sanctuaryChoice")}
-function leave(){oracle();const choice=s.rest.offered[0];assert.equal(s.selectUpgrade(choice.id),true);at("portal");s.interactSanctuary();assert.equal(s.phase,"running")}
-function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i++){s.spawnEnemy(false);const e=s.enemies.getChildren().at(-1);assert.ok(e.active);assert.equal(e.key,"warriors");assert.ok([1,2,3].includes(e.frame));while(e.active)shoot(e)}assert.equal(s.kills,quota);s.spawnEnemy(true);assert.ok(s.boss?.active);const boss=s.boss;assert.equal(boss.frame,4);while(boss.active){s.elapsed+=1000;shoot(boss)}}
+function finishTransit(destination){
+ assert.equal(s.phase,"transition");assert.equal(s.paused,true);assert.equal(get("scene-transition").hidden,false);
+ const clock=s.elapsed,score=s.score;
+ const fromWave=s.wave;
+ for(let i=0;i<14;i++){s.update(0,100);assert.equal(s.phase,"transition");assert.equal(s.paused,true);assert.equal(s.elapsed,clock);
+  if(i===8){assert.equal(s.transit.swapped,false);assert.equal(s.wave,fromWave)}
+  if(i===9){assert.equal(s.transit.swapped,true);assert.equal(get("scene-transition").style.opacity,"1");assert.equal(s.wave,destination==="running"?fromWave+1:fromWave)}
+ }
+ s.update(0,100);assert.equal(s.phase,destination);assert.equal(s.paused,false);assert.equal(s.elapsed,clock);assert.equal(s.score,score);assert.equal(get("scene-transition").hidden,true);
+}
+function leave(){oracle();const choice=s.rest.offered[0];assert.equal(s.selectUpgrade(choice.id),true);at("portal");s.interactSanctuary();finishTransit("running");assert.equal(s.phase,"running")}
+function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i++){s.spawnEnemy(false);const e=s.enemies.getChildren().at(-1);assert.ok(e.active);assert.equal(e.key,"warriors");assert.ok([1,2,3].includes(e.frame));while(e.active)shoot(e)}assert.equal(s.kills,quota);s.spawnEnemy(true);assert.ok(s.boss?.active);const boss=s.boss;assert.equal(boss.frame,4);while(boss.active){s.elapsed+=1000;shoot(boss)}if(s.wave<5)finishTransit("sanctuary")}
 (async()=>{
  assert.equal(s.phase,'running');assert.equal(s.hero.name,'Aster');s.shoot();assert.equal(s.bullets.countActive(),0);const target=s.enemies.create(510,300);s.shoot();target.destroy();assert.equal(s.bullets.getChildren().at(-1).key,'props');assert.equal(s.bullets.getChildren().at(-1).frame,3);const wallHit=s.bullets.getChildren().at(-1);assert.equal(wallHit.impactColor,1);s.hitObstacle(wallHit);s.hitObstacle(wallHit);assert.equal(wallHit.active,false);assert.equal(fxCalls.impact,1);s.togglePause();assert.equal(s.paused,true);s.togglePause();assert.equal(s.paused,false);
  // Real targeting geometry and shared cooldown for held fire / touch auto-fire.
@@ -81,9 +92,9 @@ function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i+
  oracle();const old=s.rest.offered.map(o=>o.id).join(",");
  adResult=false;await s.rerollOptions();assert.equal(s.phase,"sanctuaryChoice");assert.equal(s.rest.offered.map(o=>o.id).join(","),old);assert.equal(adCalls.pop(),"rewarded");
  await s.rerollOptions();assert.equal(adCalls.length,0);assert.equal(s.selectUpgrade("fake"),false);
- assert.equal(s.selectUpgrade(s.rest.offered[0].id),true);assert.equal(s.selectUpgrade("speed"),false);at("portal");s.interactSanctuary();assert.equal(s.wave,2);assert.equal(s.phaseStartedAt,s.elapsed);
+ assert.equal(s.selectUpgrade(s.rest.offered[0].id),true);assert.equal(s.selectUpgrade("speed"),false);at("portal");s.interactSanctuary();finishTransit("running");assert.equal(s.wave,2);assert.equal(s.phaseStartedAt,s.elapsed);
  s.health=72;winPhase();assert.equal(s.phase,'sanctuary');assert.equal(s.phaseBonuses[1].health,72);const beforeHeal=s.score;at("fountain");s.interactSanctuary();assert.equal(s.health,87);assert.equal(s.score,beforeHeal);oracle();const prev=s.rest.offered.map(o=>o.id);
- adResult=true;await s.rerollOptions();assert.ok(s.rest.offered.some(o=>!prev.includes(o.id)));assert.equal(adCalls.pop(),"rewarded");assert.equal(s.selectUpgrade(s.rest.offered[0].id),true);at("portal");s.interactSanctuary();assert.equal(s.wave,3);
+ adResult=true;await s.rerollOptions();assert.ok(s.rest.offered.some(o=>!prev.includes(o.id)));assert.equal(adCalls.pop(),"rewarded");assert.equal(s.selectUpgrade(s.rest.offered[0].id),true);at("portal");s.interactSanctuary();finishTransit("running");assert.equal(s.wave,3);
  adResult=false;
  s.health=0;s.end(false);await s.tryRevive();assert.equal(s.health,0);assert.equal(s.phase,'ended');assert.equal(s.revived,false);
  adResult=true;await s.tryRevive();assert.equal(s.health,50);assert.equal(s.revived,true);assert.equal(s.phase,'running');

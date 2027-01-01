@@ -31,4 +31,11 @@ objects.forEach(o=>o.destroy());assert.ok(objects.every(o=>!o.active));
 scene.textures.exists=key=>key!=="paseo-fountain";
 scene.add.graphics=()=>{let proxy;proxy=new Proxy(visual(0,0,"graphics"),{get(o,p){return p in o?o[p]:(...args)=>proxy}});return proxy};
 const fallback=sanctuary.build(scene);assert.ok(fallback.some(o=>o.key==="graphics"));assert.ok(fallback.every(o=>o.active));fallback.forEach(o=>o.destroy());
-console.log("PASS: five WebP dimensions, alpha format, texture loading, original positioning, cleanup and fallback.");
+console.log("PASS: five WebP dimensions, alpha format, texture loading, current positioning, cleanup and fallback.");
+
+assert.equal(sanctuary.nearby(400,294),null);
+assert.equal(sanctuary.nearby(400,372),null);
+for(const p of sanctuary.spots)for(const q of sanctuary.spots)if(p!==q)assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>p.r+q.r);
+assert.ok(sanctuary.spots.find(p=>p.id==="fountain").x<120);
+assert.ok(sanctuary.spots.find(p=>p.id==="statue").x>680);
+console.log("PASS: centro libre y zonas de interacción separadas.");

@@ -71,6 +71,38 @@ function mount(scene){
  }
  return {render,clear,destroy(){art.destroy();speech.destroy();hit.destroy();block.destroy()}};
 }
-const api={create,guard,announce,damage,blocked,snapshot,bounds,layout,mount};
+// At most one elite speaks at a time; boss announcements retain priority.
+const ELITE_PHRASES=Object.freeze({
+ bronze:Object.freeze(["¡No pasarás de aquí!","¡Protejo este templo!","¡Resistiré hasta el final!"]),
+ silver:Object.freeze(["¡No podrás alcanzarme!","¡Mi energía te alcanzará!","¡No te acerques más!"])
+});
+const ELITE_COOLDOWN=5000,ELITE_DURATION=1100;
+const createElite=()=>({message:null,lastAt:-Infinity});
+function currentElite(state,now,v=WORLD){
+ const m=state?.message;
+ if(!m||now>=m.until||!m.speaker.active)return null;
+ const point=layout(m.speaker.x,m.speaker.y,(m.speaker.displayHeight||52)/2,v)?.speech;
+ return point?{text:m.text,point}:null;
+}
+function offerElite(state,enemy,now,v=WORLD,random=Math.random){
+ const lines=ELITE_PHRASES[enemy.eliteKind];
+ if(!enemy.active||!lines||now-state.lastAt<ELITE_COOLDOWN||
+    !layout(enemy.x,enemy.y,(enemy.displayHeight||52)/2,v)||random()>=.35)return false;
+ state.lastAt=now;
+ state.message={speaker:enemy,text:lines[Math.min(lines.length-1,Math.floor(random()*lines.length))],until:now+ELITE_DURATION};
+ return true;
+}
+function mountElite(scene){
+ const speech=scene.add.text(0,0,"",{fontFamily:"Arial",fontSize:"13px",fontStyle:"bold",color:"#f5e5bb",backgroundColor:"#211c18",padding:{x:6,y:4},wordWrap:{width:180}}).setOrigin(.5).setDepth(8).setVisible(false);
+ function clear(){speech.setVisible(false)}
+ function render(state,now,v){
+  const m=currentElite(state,now,v);
+  if(!m){clear();return}
+  if(speech.text!==m.text)speech.setText(m.text);
+  speech.setPosition(m.point.x,m.point.y).setVisible(true);
+ }
+ return {render,clear,destroy(){speech.destroy()}};
+}
+const api={create,guard,announce,damage,blocked,snapshot,bounds,layout,mount,createElite,currentElite,offerElite,mountElite,ELITE_COOLDOWN,ELITE_DURATION};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.InvasionDialogue=Object.freeze(api);
 })(typeof window!=="undefined"?window:globalThis);
