@@ -26,14 +26,24 @@ function grid(walls){
  });
 }
 // Walking distance from every cell to the target (Dijkstra by rings of cost 2/3).
-function field(x,y,solid){
+function field(x,y,solid,walls=[]){
  const dist=new Float64Array(COLS*ROWS).fill(Infinity),buckets=[[]];
  const push=(i,d)=>{if(d<dist[i]){dist[i]=d;(buckets[d]||=[]).push(i)}};
+ // Only free cells with an unobstructed approach may seed the field.
+ // Stop the clearance check short of the player: contact with their body
+ // is enough, even when they stand immediately against a wall.
  const start=cellOf(x,y);
- // The player may stand against a wall, so nearby cells also count as arrival.
  for(let r=-2;r<=2;r++)for(let c=-2;c<=2;c++){
   const cc=start.c+c,rr=start.r+r;
-  if(cc>=0&&rr>=0&&cc<COLS&&rr<ROWS)push(rr*COLS+cc,2*(Math.abs(r)+Math.abs(c)));
+  if(cc<0||rr<0||cc>=COLS||rr>=ROWS)continue;
+  const i=rr*COLS+cc;if(solid[i])continue;
+  const p=center(i),d=Math.hypot(x-p.x,y-p.y);
+  if(d>40)continue;
+  const t=Math.max(0,1-24/Math.max(d,1));
+  if(blocked(p.x,p.y,p.x+(x-p.x)*t,p.y+(y-p.y)*t,walls,BODY))continue;
+  // The final approach must also be on the player's side of the obstacle.
+  if(blocked(p.x,p.y,x,y,walls,{x:0,y:0}))continue;
+  push(i,Math.round(d*2/CELL));
  }
  for(let d=0;d<buckets.length;d++)for(const i of buckets[d]||[]){
   if(dist[i]!==d)continue;
@@ -56,7 +66,10 @@ function next(x,y,dist,solid){
   if(dr&&dc&&!solid[here]&&(solid[r*COLS+cc]||solid[rr*COLS+c]))continue;
   if(dist[i]<bestD){bestD=dist[i];best=i}
  }
- return best<0?null:center(best);
+ if(best>=0)return center(best);
+ // Reach the center of an arrival cell before attempting physical contact.
+ const p=center(here);
+ return !solid[here]&&Number.isFinite(dist[here])&&Math.hypot(x-p.x,y-p.y)>2?p:null;
 }
 const api={BODY,SHOT,CELL,blocked,grid,field,next};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.InvasionNavigation=api;

@@ -1,11 +1,11 @@
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
-const WIDTH=800, HEIGHT=600, BEST_KEY="disenoit.olympus.invasion.best.v22";
+const WIDTH=800, HEIGHT=600, ATTACK_RANGE=300, BEST_KEY="disenoit.olympus.invasion.best.v22";
 const settings=window.INVASION_SETTINGS||{};
 const HEROES={
- aster:{name:"Aster",frame:0,projectile:3,speed:185,cooldown:245},
- nerea:{name:"Nerea",frame:5,projectile:5,speed:165,cooldown:175}
+ aster:{name:"Aster",frame:0,projectile:3,speed:185,cooldown:500},
+ nerea:{name:"Nerea",frame:5,projectile:5,speed:165,cooldown:350}
 };
 let selectedHero="aster";
 const TYPES={
@@ -243,7 +243,7 @@ class InvasionScene extends Phaser.Scene{
  chase(e){
   let to=this.player;
   if(!e.isBoss&&navigation&&this.solid&&navigation.blocked(e.x,e.y,to.x,to.y,this.walls,navigation.BODY)){
-   this.path??=navigation.field(to.x,to.y,this.solid);
+   this.path??=navigation.field(to.x,to.y,this.solid,this.walls);
    to=navigation.next(e.x,e.y,this.path,this.solid)||to;
   }
   this.physics.moveToObject(e,to,e.speed);
@@ -313,14 +313,13 @@ class InvasionScene extends Phaser.Scene{
  stats(){return progression.stats(this.hero,this.upgrades)}
  shoot(){
   if(this.phase!=="running")return;
-  // Closest living enemy in sight; if all are covered, the closest one.
+  // Closest visible living enemy within range; no blind or distant shots.
   const px=this.player.x,py=this.player.y;
-  let target=null,nearestSquared=Infinity,targetHidden=true;
+  let target=null,nearestSquared=ATTACK_RANGE*ATTACK_RANGE;
   for(const e of this.enemies.getChildren()){
    if(!e.active)continue;
    const dx=e.x-px,dy=e.y-py,d2=dx*dx+dy*dy;
-   const hidden=this.hidden(e);
-   if(hidden===targetHidden?d2<nearestSquared:!hidden){target=e;nearestSquared=d2;targetHidden=hidden}
+   if(d2<=nearestSquared&&!this.hidden(e)){target=e;nearestSquared=d2}
   }
   // Aim independently of movement. Without a target, wait instead of firing blindly.
   if(!target){this.nextShot=this.elapsed+50;return}

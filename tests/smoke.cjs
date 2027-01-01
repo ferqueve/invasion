@@ -14,6 +14,7 @@ const fxCalls={impact:0,death:0};
 const Phaser={Scene:class{},Math:{Vector2:class{constructor(x,y){this.x=x;this.y=y}set(x,y){this.x=x;this.y=y;return this}normalize(){return this}},Between:(a,b)=>Math.floor((a+b)/2),Distance:{Between:(a,b,c,d)=>Math.hypot(a-c,b-d)}},AUTO:0,Scale:{FIT:0,CENTER_BOTH:0},Game:class{constructor(config){SceneClass=config.scene[0]}},Input:{Keyboard:{KeyCodes:{},JustDown:()=>false}}};
 const ctx={document:doc,window:{INVASION_SETTINGS:{adEveryPhases:2,adMinGameplayMs:0},InvasionAds:{available:()=>true,mode:'demo',request:async kind=>{adCalls.push(kind);return {completed:adResult}}},InvasionEffects:{COLORS:{blue:1,red:2,hostile:3},obstacleImpact(_s,b){assert.ok(b.active);fxCalls.impact++},eliminate(_s,e){assert.ok(e.active);fxCalls.death++}},addEventListener(){}},Phaser,localStorage:{getItem(){return null},setItem(){}},location:{hostname:'localhost'},console,Math};
 vm.runInNewContext(read('progression.js'),ctx);
+vm.runInNewContext(read('navigation.js'),ctx);
 vm.runInNewContext(read('sanctuary.js'),ctx);
 ctx.window.InvasionSanctuary={...ctx.window.InvasionSanctuary,build:()=>[{destroy(){}}]};
 vm.runInNewContext(read('game.js'),ctx);
@@ -26,6 +27,23 @@ function leave(){oracle();const choice=s.rest.offered[0];assert.equal(s.selectUp
 function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i++){s.spawnEnemy(false);const e=s.enemies.getChildren().at(-1);assert.ok(e.active);assert.equal(e.key,"warriors");assert.ok([1,2,3].includes(e.frame));while(e.active)shoot(e)}assert.equal(s.kills,quota);s.spawnEnemy(true);assert.ok(s.boss?.active);const boss=s.boss;assert.equal(boss.frame,4);while(boss.active)shoot(boss)}
 (async()=>{
  assert.equal(s.phase,'running');assert.equal(s.hero.name,'Aster');s.shoot();assert.equal(s.bullets.countActive(),0);const target=s.enemies.create(510,300);s.shoot();target.destroy();assert.equal(s.bullets.getChildren().at(-1).key,'props');assert.equal(s.bullets.getChildren().at(-1).frame,3);const wallHit=s.bullets.getChildren().at(-1);assert.equal(wallHit.impactColor,1);s.hitObstacle(wallHit);s.hitObstacle(wallHit);assert.equal(wallHit.active,false);assert.equal(fxCalls.impact,1);s.togglePause();assert.equal(s.paused,true);s.togglePause();assert.equal(s.paused,false);
+ // Real targeting geometry and shared cooldown for held fire / touch auto-fire.
+ s.enemies.clear();s.bullets.clear();s.walls=[];
+ const far=s.enemies.create(701,300);s.shoot();assert.equal(s.bullets.countActive(),0);
+ far.x=700;s.shoot();assert.equal(s.bullets.countActive(),1);assert.equal(s.nextShot,s.elapsed+500);
+ s.bullets.clear();far.destroy();s.walls=[{x:450,y:300,half:29}];
+ const covered=s.enemies.create(510,300);s.shoot();assert.equal(s.bullets.countActive(),0);
+ const visible=s.enemies.create(400,500);s.shoot();assert.equal(s.bullets.countActive(),1);
+ assert.equal(s.bullets.getChildren()[0].x,400);assert.equal(s.bullets.getChildren()[0].y,320);
+ covered.destroy();visible.destroy();s.enemies.clear();s.bullets.clear();s.walls=[];
+ s.keys=Object.fromEntries(["up","down","left","right","fire","enter","esc"].map(k=>[k,{isDown:false}]));s.cursors=s.keys;s.keys.fire.isDown=true;
+ s.enemies.create(550,300);s.elapsed=0;s.nextShot=0;s.nextEnemy=Infinity;s.nextHeart=Infinity;
+ s.update(0,16);assert.equal(s.bullets.countActive(),1);
+ for(let i=0;i<4;i++)s.update(0,100);
+ assert.equal(s.bullets.countActive(),1);
+ s.update(0,100);assert.equal(s.bullets.countActive(),2);
+ s.keys.fire.isDown=false;s.enemies.clear();s.bullets.clear();s.elapsed=0;s.nextEnemy=850;s.nextHeart=10000;s.nextShot=0;s.lastSteer=0;
+ console.log("PASS: alcance de 300, objetivo visible, no dispara a cubierto, cadencia de 500 ms.");
  winPhase();assert.equal(fxCalls.death,9);assert.equal(s.phase,'sanctuary');
  assert.equal(s.enemies.countActive(),0);assert.equal(s.bullets.countActive(),0);assert.equal(s.enemyBullets.countActive(),0);
  s.keys=Object.fromEntries(["up","down","left","right","fire","enter","esc"].map(k=>[k,{isDown:false}]));s.cursors=s.keys;

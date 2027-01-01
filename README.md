@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.10.0
+# Guerreros del Olimpo: Invasión — 2.11.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -119,6 +119,15 @@ Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistr
 
 Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser, DOM y SDK, sin red). Validar también con una partida real en el navegador y en móvil. El nivel de dificultad, las animaciones, los mapas adicionales, las traducciones y los anuncios reales quedan pendientes.
 
+
+## Balance y navegación (2.11)
+
+- Aster: 500 ms entre disparos; Nerea: 350 ms. La bendición de cadencia conserva sus rangos (−12% por rango). Los mismos valores rigen en PC y móvil.
+- Adquisición de objetivos hasta 300 unidades de mundo: elige al enemigo visible más cercano. Sin un objetivo visible dentro del alcance, espera. Se conserva el joystick con disparo automático y el teclado con barra espaciadora.
+- El campo de navegación nace en celdas libres con aproximación despejada al jugador, incluyendo cuando está cerca de un obstáculo. Los jefes conservan su capacidad de atravesar obstáculos y sus puntos de vida actuales.
+- Pruebas ampliadas: `node tests/navigation.cjs` y `node tests/smoke.cjs`. Validar la dificultad con partidas reales en ambos modos.
+- Los puntajes por enemigo y los máximos por fase del Worker no cambian. No hay migración ni redeploy de Cloudflare para esta versión si los límites 2.9 ya están desplegados.
+- Pendiente de diseño para una próxima versión: bonus por rapidez y salud al vencer una fase; usar solo el tiempo activo de combate y la salud al terminar la fase antes de curaciones del paseo. Definir topes y ajustar juntos el frontend, las pruebas y los límites de puntaje del Worker antes de publicar. Considerar comparabilidad con récords históricos.
 
 ## Cámara en teléfonos (2.10)
 
