@@ -34,7 +34,7 @@ const presence=window.InvasionPresence;
 const motion=window.InvasionMotion;
 const effects=window.InvasionEffects;
 const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, navigation=window.InvasionNavigation, camera=window.InvasionCamera, room=window.InvasionRoom;
-const guard=window.InvasionBossShield, scoring=window.InvasionScoring;
+const guard=window.InvasionBossShield, scoring=window.InvasionScoring, dialogue=window.InvasionDialogue;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -148,14 +148,16 @@ class InvasionScene extends Phaser.Scene{
   }
   this.guides=this.add.graphics().setDepth(7);
   this.shieldArt=this.add.graphics().setDepth(5);
+  this.bossFeedback=dialogue.mount(this);
   this.placeObstacles();
   this.cursors=this.input.keyboard.createCursorKeys();
   const keys=Phaser.Input.Keyboard.KeyCodes;
   this.keys=this.input.keyboard.addKeys({up:keys.W,down:keys.S,left:keys.A,right:keys.D,fire:keys.SPACE,enter:keys.ENTER,esc:keys.ESC});
   this.physics.add.collider(this.player,this.obstacles);this.physics.add.collider(this.enemies,this.obstacles,null,(enemy)=>!enemy.isBoss,this);
   this.physics.add.overlap(this.player,this.enemies,this.hitEnemy,null,this);
-  this.physics.add.overlap(this.bullets,this.enemies,this.hitBullet,null,this);
+  // Cover absorbs a projectile before any enemy occupying the same spot.
   this.physics.add.overlap(this.bullets,this.obstacles,this.hitObstacle,null,this);
+  this.physics.add.overlap(this.bullets,this.enemies,this.hitBullet,null,this);
   this.physics.add.overlap(this.enemyBullets,this.obstacles,this.hitObstacle,null,this);
   this.physics.add.overlap(this.player,this.enemyBullets,this.hitEnemyBullet,null,this);
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
@@ -225,7 +227,7 @@ class InvasionScene extends Phaser.Scene{
   e.baseTint=type.tint;
   e.nextAttack=this.elapsed+(boss?700:Phaser.Math.Between(1800,3600));
   e.chargeUntil=null;e.burstRemaining=0;e.patternIndex=0;
-  if(boss){e.guard=null;e.lastGuardPhrase=-Infinity;this.boss=e;this.floatText(x,y,"¡JEFE!","#ffdc72")}
+  if(boss){e.guard=null;e.feedback=dialogue.create();this.boss=e;dialogue.announce(e.feedback,"¡JEFE!",this.elapsed)}
   this.physics.moveToObject(e,this.player,e.speed);
  }
  // Silver fighters prefer distance; charged guardians hold still before releasing energy.
@@ -292,7 +294,7 @@ class InvasionScene extends Phaser.Scene{
   if(e.isBoss){
    e.body.setVelocity(0);
    const label={single:"¡ENERGÍA!",burst:"¡RÁFAGA!",fan:"¡ABANICO!",radial:"¡RADIAL!"}[e.chargedPattern];
-   this.floatText(e.x,e.y,label,"#ffc0f3");
+   dialogue.announce(e.feedback??=dialogue.create(),label,this.elapsed,Math.max(850,a.warning),"attack");
   }
  }
  hitEnemyBullet(player,bullet){
@@ -313,17 +315,22 @@ class InvasionScene extends Phaser.Scene{
     this.hearts.create(x,y,"props",4).setDisplaySize(34,34).setDepth(2);return}
  }
  stats(){return progression.stats(this.hero,this.upgrades)}
- shoot(){
+ shoot(manual=false){
   if(this.phase!=="running")return;
-  // Closest visible living enemy within range; no blind or distant shots.
+  // Both modes prefer visible targets. Manual fire may aim at cover if none
+  // are visible; the real obstacle collider still stops the projectile.
   const px=this.player.x,py=this.player.y;
-  let target=null,nearestSquared=ATTACK_RANGE*ATTACK_RANGE;
+  let target=null,nearestSquared=ATTACK_RANGE*ATTACK_RANGE,covered=null,coveredSquared=nearestSquared;
   for(const e of this.enemies.getChildren()){
    if(!e.active)continue;
    const dx=e.x-px,dy=e.y-py,d2=dx*dx+dy*dy;
-   if(d2<=nearestSquared&&!this.hidden(e)){target=e;nearestSquared=d2}
+   if(d2>ATTACK_RANGE*ATTACK_RANGE)continue;
+   if(this.hidden(e)){
+    if(manual&&d2<=coveredSquared){covered=e;coveredSquared=d2}
+   }else if(d2<=nearestSquared){target=e;nearestSquared=d2}
   }
-  // Aim independently of movement. Without a target, wait instead of firing blindly.
+  if(!target&&covered){target=covered;nearestSquared=coveredSquared}
+  // Aim independently of movement. Without a target, wait.
   if(!target){this.nextShot=this.elapsed+50;return}
   const distance=Math.sqrt(nearestSquared);
   const dx=distance>0?(target.x-px)/distance:this.aim.x;
@@ -365,22 +372,22 @@ class InvasionScene extends Phaser.Scene{
    enemy.guard=guard.current(enemy.guard,this.elapsed,enemy,this.player);
    if(guard.blocks(enemy.guard,angle,this.elapsed)){
     effects?.obstacleImpact(this,bullet);bullet.destroy();
-    this.floatText(enemy.x,enemy.y,"¡Bloqueado!","#8ee8ff");return;
+    dialogue.blocked(enemy.feedback??=dialogue.create(),enemy.guard,this.elapsed);return;
    }
   }
+  const damage=Math.min(enemy.hp,bullet.damage??1);
   bullet.destroy();enemy.hp-=bullet.damage??1;
+  if(enemy.isBoss)dialogue.damage(enemy.feedback??=dialogue.create(),damage,this.elapsed);
   if(enemy.hp>0){
    if(this.motionReady)motion.hurt(enemy,this.elapsed);
    if(enemy.isBoss){
     enemy.guard=guard.activate(angle,this.elapsed,this.player);
-    if(this.elapsed-(enemy.lastGuardPhrase??-Infinity)>=5000){
-     enemy.lastGuardPhrase=this.elapsed;this.floatText(enemy.x,enemy.y,"¡Ya vi esta técnica!","#8ee8ff");return;
-    }
-   }
-   this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");return;
+    dialogue.guard(enemy.feedback,this.elapsed);
+   }else this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");
+   return;
   }
   const boss=enemy.isBoss;this.score+=enemy.points;this.removeEnemy(enemy);rememberBest(this.score);
-  if(boss){this.boss=null;this.bossDefeated=true;this.shieldArt?.clear()}
+  if(boss){this.boss=null;this.bossDefeated=true;this.shieldArt?.clear();this.bossFeedback?.clear()}
   else this.kills=Math.min(PHASES[this.wave-1].quota,this.kills+1);
   syncHud(this);this.checkPhaseClear();
  }
@@ -408,7 +415,7 @@ class InvasionScene extends Phaser.Scene{
  }
  enterPaseo(social,alias){
   this.phase="sanctuary";this.rest={social,offered:social?[]:progression.choices(this.upgrades),chosen:null,healed:false,rerollAttempted:false,clock:this.elapsed,notice:"",near:null};
-  this.shieldArt?.clear();
+  this.shieldArt?.clear();this.bossFeedback?.clear();
   const bonus=social?null:this.phaseBonuses[this.wave-1],bonusLabel=$("phase-bonus");
   bonusLabel.hidden=!bonus;
   bonusLabel.textContent=bonus?"Bono de fase: rapidez +"+bonus.speed+" · salud +"+bonus.health+" = +"+bonus.total:"";
@@ -528,7 +535,7 @@ class InvasionScene extends Phaser.Scene{
    if(e.isBoss){e.setPosition(30,30);e.body.updateFromGameObject()}else e.destroy();
   }
   this.bullets.clear(true,true);this.enemyBullets.clear(true,true);
-  for(const e of this.enemies.getChildren())if(e.active){e.guard=null;e.chargeUntil=null;e.burstRemaining=0;e.nextAttack=this.elapsed+2500;e.setTint(e.baseTint??0xffffff)}
+  for(const e of this.enemies.getChildren())if(e.active){e.guard=null;if(e.isBoss)e.feedback=dialogue.create();e.chargeUntil=null;e.burstRemaining=0;e.nextAttack=this.elapsed+2500;e.setTint(e.baseTint??0xffffff)}
   this.nextEnemy=this.elapsed+1200;this.lastAd=this.elapsed;
   this.phase="running";clearTouch();this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;syncHud(this);this.checkPhaseClear();
  }
@@ -544,7 +551,7 @@ class InvasionScene extends Phaser.Scene{
  }
  finalScore(){return {player:this.rankingAlias,character:this.hero.name,score:this.score,level:this.wave}}
  end(victory){
-  if(this.finished)return;this.finished=true;this.phase="ended";this.shieldArt?.clear();presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  if(this.finished)return;this.finished=true;this.phase="ended";this.shieldArt?.clear();this.bossFeedback?.clear();presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   const tally=" Combate: "+(this.score-this.speedBonus-this.healthBonus)+" · Rapidez: +"+this.speedBonus+" · Salud: +"+this.healthBonus+".";
   setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",(victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron.")+tally,"Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
@@ -562,6 +569,11 @@ class InvasionScene extends Phaser.Scene{
   for(const [width,color,opacity] of [[10,0x1b9ee3,.22],[5,0x62d8ff,.9],[2,0xe0fbff,1]]){
    g.lineStyle(width,color,opacity*alpha).beginPath().arc(e.x,e.y,r,a-guard.HALF_ANGLE,a+guard.HALF_ANGLE,false).strokePath();
   }
+ }
+ drawBossFeedback(){
+  if(!this.bossFeedback)return;
+  const center=currentView?camera.center(this.player.x,this.player.y,currentView):null;
+  this.bossFeedback.render(this.boss,this.elapsed,dialogue.bounds(currentView,center));
  }
  // Arrows at the edge of the close-up: enemies, boss, attacks being charged and crystals;
  // during the break, the places to visit.
@@ -613,7 +625,7 @@ class InvasionScene extends Phaser.Scene{
   this.elapsed+=Math.min(delta,100);this.player.setAlpha(this.elapsed<this.invulnerableUntil&&Math.floor(this.elapsed/100)%2===0?.45:1);
   const {dx,dy}=this.direction();
   if(dx||dy){this.aim.set(dx,dy).normalize();this.player.body.setVelocity(this.aim.x*this.stats().speed,this.aim.y*this.stats().speed)}else this.player.body.setVelocity(0);
-  if((touch.auto||this.keys.fire.isDown)&&this.elapsed>=this.nextShot)this.shoot();
+  if((touch.auto||this.keys.fire.isDown)&&this.elapsed>=this.nextShot)this.shoot(this.keys.fire.isDown);
   if(!this.bossDefeated&&this.elapsed>=this.nextEnemy){
    const quotaReached=this.kills>=PHASES[this.wave-1].quota;
    if(!quotaReached)this.spawnEnemy();else if(!this.boss?.active)this.spawnEnemy(true);
@@ -625,7 +637,7 @@ class InvasionScene extends Phaser.Scene{
   this.animateWarriors(dx,dy);
   for(const b of this.enemyBullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>5000))b.destroy();
   for(const b of this.bullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>2300))b.destroy();
-  this.drawBossShield();this.drawGuides();syncHud(this);this.checkPhaseClear();
+  this.drawBossShield();this.drawBossFeedback();this.drawGuides();syncHud(this);this.checkPhaseClear();
  }
 }
 pauseBtn.addEventListener("click",()=>scene?.togglePause());

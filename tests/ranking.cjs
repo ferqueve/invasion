@@ -47,6 +47,7 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own',storage=
     vm.runInNewContext(read('sanctuary.js'),context);
     vm.runInNewContext(read('boss-shield.js'),context);
 vm.runInNewContext(read('scoring.js'),context);
+vm.runInNewContext(read('dialogue.js'),context);
 vm.runInNewContext(read('game.js'),context);
     function makeScene() {
         const s = new sceneClass();

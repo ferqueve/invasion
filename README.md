@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.12.0
+# Guerreros del Olimpo: Invasión — 2.12.1
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -119,6 +119,14 @@ Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistr
 
 Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser, DOM y SDK, sin red). Validar también con una partida real en el navegador y en móvil. El nivel de dificultad, las animaciones, los mapas adicionales, las traducciones y los anuncios reales quedan pendientes.
 
+
+## Respuesta visual y control de combate (2.12.1)
+
+- `dialogue.js`: el jefe tiene una barra de salud anclada a su posición y tres canales independientes: bocadillo de diálogo/aviso, número de daño real (amarillo) y aviso de bloqueo (azul). Las señales se recolocan dentro de la cámara y se ocultan al salir de ella. Los avisos de ataques cargados tienen prioridad sobre el diálogo del escudo; el bocadillo no sustituye al número de daño.
+- «¡Bloqueado!» aparece una sola vez por activación del escudo, sin prolongarse por impactos repetidos. Los números de daño se sustituyen, no se acumulan unos sobre otros. La barra se mantiene visible aunque no haya impactos recientes.
+- Con teclado, ESPACIO permite apuntar al enemigo cubierto más cercano si no hay un enemigo visible dentro del alcance. El proyectil sigue colisionando contra obstáculos (estos se comprueban primero). En móvil, el disparo automático espera a una trayectoria despejada. Ambos modos priorizan al enemigo visible más cercano, conservan el alcance de 300 unidades y las cadencias existentes.
+- No cambian los puntos, las bonificaciones, los escudos, el esquema de la base de datos ni los límites del ranking. No hay que desplegar los Workers si la 2.12 ya está publicada.
+- Pruebas: `node tests/dialogue.cjs`, `node tests/smoke.cjs`. Validar también la legibilidad sobre los jefes y la prioridad de los obstáculos en una partida real.
 
 ## Escudo direccional y bonificaciones (2.12)
 
