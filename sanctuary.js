@@ -9,13 +9,13 @@ const spots=Object.freeze([
 ]);
 function nearby(x,y){return spots.find(p=>Math.hypot(x-p.x,y-p.y)<=p.r)?.id||null}
 const assets=Object.freeze([
- {key:"paseo",file:"paseo.png",w:1600,h:1200},
- {key:"paseo-fountain",file:"fuente.png",w:512,h:512,spot:"fountain",size:120},
- {key:"paseo-oracle",file:"oraculo.png",w:512,h:512,spot:"oracle",size:80},
- {key:"paseo-statue",file:"estatua.png",w:512,h:512,spot:"statue",size:110},
- {key:"paseo-portal",file:"portal.png",w:512,h:512,spot:"portal",size:110}
+ {key:"paseo",file:"paseo.webp",w:1600,h:1200},
+ {key:"paseo-fountain",file:"fuente.webp",w:512,h:512,spot:"fountain",size:120},
+ {key:"paseo-oracle",file:"oraculo.webp",w:512,h:512,spot:"oracle",size:80},
+ {key:"paseo-statue",file:"estatua.webp",w:512,h:512,spot:"statue",size:110},
+ {key:"paseo-portal",file:"portal.webp",w:512,h:512,spot:"portal",size:110}
 ]);
-function preload(s){for(const a of assets)s.load.image(a.key,"img/"+a.file+"?v=2.6.1")}
+function preload(s){for(const a of assets)s.load.image(a.key,"img/"+a.file+"?v=2.8.2")}
 function isOptional(key){return assets.some(a=>a.key===key)}
 function build(s){
  if(!assets.every(a=>s.textures?.exists(a.key)))return buildFallback(s);

@@ -6,19 +6,20 @@
 <meta name="theme-color" content="#18120e">
 <meta name="description" content="Guerreros del Olimpo: Invasión. Elegí tu guerrero y defendé los templos de las cinco oleadas.">
 <title>Guerreros del Olimpo: Invasión</title>
-<link rel="icon" type="image/png" sizes="256x256" href="img/logo.png">
-<link rel="stylesheet" href="styles.css?v=2.8.1">
+<link rel="icon" type="image/webp" sizes="256x256" href="img/logo.webp">
+<link rel="stylesheet" href="styles.css?v=2.9.0">
 <script defer src="vendor/phaser.min.js"></script>
 <script defer src="settings.js?v=2.4.0"></script>
 <script defer src="ads.js?v=2.6.0"></script>
-<script defer src="ranking.js?v=2.7.0"></script>
+<script defer src="ranking.js?v=2.8.2"></script>
 <script defer src="presence.js?v=2.4.0"></script>
 <script defer src="motion.js?v=2.5.0"></script>
 <script defer src="effects.js?v=2.5.1"></script>
 <script defer src="progression.js?v=2.6.0"></script>
-<script defer src="sanctuary.js?v=2.8.1"></script>
+<script defer src="sanctuary.js?v=2.8.2"></script>
 <script defer src="room.js?v=2.8.1"></script>
-<script defer src="game.js?v=2.8.1"></script>
+<script defer src="navigation.js?v=2.9.0"></script>
+<script defer src="game.js?v=2.9.0"></script>
 <script async
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2134972300179609"
     crossorigin="anonymous">
@@ -27,8 +28,8 @@
 </head>
 <body>
 <header class="masthead">
-  <div class="brand"><img class="logo" src="img/logo.png" alt="" style="object-fit:contain;background:none;border:0;border-radius:0;flex-shrink:0"><div><strong>GUERREROS DEL OLIMPO</strong><small>INVASIÓN · DisenoIT</small></div></div>
-  <div class="header-actions"><button id="pause-btn" class="button outline" type="button" disabled>Pausa</button><a data-external class="coffee" href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">☕ Invitame un café</a></div>
+  <div class="brand"><img class="logo" src="img/logo.webp" alt="" style="object-fit:contain;background:none;border:0;border-radius:0;flex-shrink:0"><div><strong>GUERREROS DEL OLIMPO</strong><small>INVASIÓN · DisenoIT</small></div></div>
+  <div class="header-actions"><a data-external class="coffee" href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">☕ Invitame un café</a></div>
 </header>
 <main class="page">
   <section class="game-head">
@@ -50,7 +51,6 @@
       <small id="ranking-hint">2–24 letras, números, espacios, guiones o guiones bajos. Si lo dejás vacío, jugás sin publicar tu puntaje. Usá un seudónimo. Tu identidad anónima se conserva en este navegador.</small>
     </div>
     <a href="#global-ranking" class="button outline ranking-link">Ver ranking ↓</a>
-    <p id="ranking-submit-status" class="ranking-status" role="status" aria-live="polite" hidden></p>
   </section>
   <section class="arena" aria-label="Área de juego">
     <div class="hud">
@@ -59,14 +59,14 @@
       <div class="metric"><span>FASE</span><strong id="wave">01/05</strong></div>
       <div class="metric time"><span>TIEMPO</span><strong id="time">00:00</strong></div>
     </div>
-    <div class="phase-status" id="phase-status" aria-live="polite">Fase 1 · 0/8 enemigos</div>
+    <div class="phase-bar"><div class="phase-status" id="phase-status" aria-live="polite">Fase 1 · 0/8 enemigos</div><button id="pause-btn" class="button outline" type="button" disabled>Pausa</button></div>
     <div class="stage" id="stage">
       <div class="game-canvas" id="game-canvas"></div>
       <div class="overlay" id="overlay" role="region" aria-label="Estado del juego">
         <div class="overlay-panel"><div class="eyebrow" id="overlay-kicker">MISIÓN 01</div><h2 id="overlay-title">Invasión</h2><p id="overlay-description">Cargando el juego…</p><div id="hero-selector" class="hero-selector" hidden aria-label="Elegí tu guerrero">
           <button type="button" class="hero-choice selected" data-hero="aster" aria-pressed="true"><span class="hero-art aster" aria-hidden="true"></span><span><strong>Aster</strong><small>Velocidad</small></span></button>
           <button type="button" class="hero-choice" data-hero="nerea" aria-pressed="false"><span class="hero-art nerea" aria-hidden="true"></span><span><strong>Nerea</strong><small>Cadencia de ataque</small></span></button>
-        </div><div class="result-grid" id="results" hidden></div><div id="upgrade-options" class="upgrade-options" hidden aria-label="Bendiciones disponibles"></div><button id="primary" class="button play" type="button" disabled>Preparando…</button><button id="reward" class="button reward" type="button" hidden>Ver anuncio y revivir</button><button id="secondary" class="button outline" type="button" hidden>Volver al inicio</button></div>
+        </div><div class="result-grid" id="results" hidden></div><div id="upgrade-options" class="upgrade-options" hidden aria-label="Bendiciones disponibles"></div><button id="primary" class="button play" type="button" disabled>Preparando…</button><button id="reward" class="button reward" type="button" hidden>Ver anuncio y revivir</button><button id="secondary" class="button outline" type="button" hidden>Volver al inicio</button><p id="ranking-submit-status" class="ranking-status" role="status" aria-live="polite" hidden></p></div>
       </div>
     </div>
     <section id="sanctuary-panel" class="sanctuary-panel" hidden aria-label="Paseo de los Inmortales">
@@ -74,10 +74,10 @@
       <div class="sanctuary-actions"><button id="sanctuary-action" class="button" type="button" disabled>Acercate a un lugar</button><button id="sanctuary-exit" class="button outline" type="button" hidden>Volver al menú</button></div>
     </section>
     <div class="touch" id="touch-controls" aria-label="Controles táctiles">
-      <div class="dpad"><button data-key="up" aria-label="Arriba">↑</button><button data-key="left" aria-label="Izquierda">←</button><button data-key="down" aria-label="Abajo">↓</button><button data-key="right" aria-label="Derecha">→</button></div>
-      <button class="fire" data-key="fire" aria-label="Lanzar energía">ENERGÍA</button>
+      <div class="joystick" id="joystick" aria-hidden="true"><div class="joystick-knob" id="joystick-knob"></div></div>
+      <small class="touch-hint">Deslizá para moverte · disparo automático</small>
     </div>
-    <div class="controls-note"><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover</span><span><kbd>ESPACIO</kbd> Lanzar energía</span><span><kbd>ENTER</kbd> Pausa / interactuar</span><span><kbd>ESC</kbd> Volver al menú</span></div>
+    <div class="controls-note"><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover</span><span><kbd>ESPACIO</kbd> Lanzar energía</span><span><kbd>ENTER</kbd> Pausa / interactuar</span><span><kbd>ESC</kbd> Pausa</span></div>
   </section>
   <section id="global-ranking" class="ranking-panel" aria-labelledby="ranking-title" hidden>
     <div class="ranking-heading">
@@ -91,7 +91,7 @@
         <tbody id="ranking-rows"></tbody>
       </table>
     </div>
-    <p class="ranking-privacy">Al jugar con un alias, autorizás publicar tu alias, código público, personaje, fase y mejor puntaje. Una identidad aleatoria se guarda en este navegador y se transmite al servidor, que conserva solo su huella. Si borrás los datos del sitio o cambiás de navegador, tendrás una nueva identidad. Usá un seudónimo; no ingreses datos personales. La presencia en línea cuenta sesiones anónimas, incluso si no publicás tu puntaje. En el paseo compartido, tu alias, personaje y posición son visibles temporalmente para los demás visitantes; si no elegís alias, aparecés como Visitante. No se comparte el identificador privado del ranking. <a href="https://guerrerosdelolimpo.com/privacidad.html" data-external>Privacidad del proyecto</a>.</p>
+    <p class="ranking-privacy">Al jugar con un alias, autorizás publicar tu alias, código público, personaje, fase y mejor puntaje. Una identidad aleatoria se guarda en este navegador y se transmite al servidor, que conserva solo su huella. Si borrás los datos del sitio o cambiás de navegador, tendrás una nueva identidad. Usá un seudónimo; no ingreses datos personales. La presencia en línea cuenta sesiones anónimas, incluso si no publicás tu puntaje. En el paseo compartido, tu alias, personaje y posición son visibles temporalmente para los demás visitantes; si no elegís alias, aparecés como Visitante. No se comparte el identificador privado del ranking. Para frenar abusos, al publicar un puntaje el servidor guarda temporalmente una huella de tu dirección IP. <a href="https://guerrerosdelolimpo.com/privacidad.html" data-external>Privacidad del proyecto</a>.</p>
   </section>
   <div class="tips"><div><strong>Cómo jugar</strong><p>Eliminá la cantidad indicada de enemigos y derrotá al jefe de cada fase. Soldados y élites poseen distinta resistencia. Los cristales verdes recuperan salud.</p></div><div><strong>Tu objetivo</strong><p>Superá las cinco fases. Entre ellas, visitá el Paseo de los Inmortales y elegí una bendición gratuita. Podés revivir una vez por partida si completás un anuncio disponible. El récord se guarda localmente.</p></div></div>
   <footer><span>Guerreros del Olimpo: Invasión · DisenoIT</span><span id="visits" hidden></span><a data-external href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">Apoyar el proyecto</a></footer>

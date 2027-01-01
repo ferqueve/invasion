@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const settings = window.INVASION_SETTINGS || {};
 const ALIAS_KEY = "disenoit.olympus.invasion.alias.v1";
 const PLAYER_KEY = "disenoit.olympus.invasion.player-id.v1";
+const PENDING_KEY = "disenoit.olympus.invasion.pending-score.v1";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PUBLIC_ID = /^[0-9A-F]{12}$/;
 const baseEndpoint = settings.rankingEndpoint || "";
@@ -142,10 +143,44 @@ function begin() {
     return value;
 }
 
-function pendingRevival(player) {
-    if (enabled && player) say("Podés revivir. Si terminás aquí y volvés al menú o jugás de nuevo, se publicará el puntaje.");
+// A score awaiting the revive decision is kept until the server confirms it,
+// so closing the tab cannot lose it. Resending is safe: the API keeps the best.
+function readPending() {
+    try {
+        const p = JSON.parse(localStorage.getItem(PENDING_KEY));
+        return p && validAlias(p.player) && UUID.test(p.playerId) &&
+            ["Aster", "Nerea"].includes(p.character) &&
+            Number.isInteger(p.score) && p.score >= 0 &&
+            Number.isInteger(p.level) && p.level >= 1 && p.level <= 5 ? p : null;
+    } catch { return null; }
+}
+function clearPending(onlyIf) {
+    try {
+        if (!onlyIf || localStorage.getItem(PENDING_KEY) === onlyIf) localStorage.removeItem(PENDING_KEY);
+    } catch {}
+}
+function post(body) {
+    return request({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: true
+    });
+}
+async function flushPending() {
+    const pending = enabled && readPending();
+    if (!pending) return;
+    const body = JSON.stringify(pending);
+    try { await post(body); clearPending(body); } catch {}
+}
+
+function pendingRevival(score) {
+    if (!enabled || !score.player || !activePlayerId) return;
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify({...score, playerId: activePlayerId})); } catch {}
+    say("Podés revivir. Si terminás aquí y volvés al menú o jugás de nuevo, se publicará el puntaje.");
 }
 function resumed() {
+    clearPending();
     if (enabled && activePlayerId && alias.value.trim()) say("Partida reanudada. El puntaje se publicará al finalizar.");
 }
 
@@ -156,12 +191,9 @@ async function submit(score) {
     const version = activeVersion;
     say("Publicando puntaje…");
     try {
-        const result = await request({
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({...score, playerId}),
-            keepalive: true
-        });
+        const body = JSON.stringify({...score, playerId});
+        const result = await post(body);
+        clearPending(body);
         if (id === submission && version === activeVersion) {
             say("¡Partida registrada! Solo se conserva tu mejor marca." +
                 (PUBLIC_ID.test(result.publicId || "") ? " Identidad pública: #" + result.publicId + "." : ""));
@@ -200,6 +232,7 @@ for (const event of ["keydown", "keyup", "keypress"]) {
     });
 }
 refresh.addEventListener("click", loadRanking);
-void loadRanking();
+window.addEventListener("pagehide", () => void flushPending());
+void flushPending().then(loadRanking);
 })();
 

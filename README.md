@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.8.1
+# Guerreros del Olimpo: Invasión — 2.9.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -15,8 +15,8 @@ Visitar http://localhost:8000. Phaser y todos los recursos necesarios están inc
 - Flechas / WASD: movimiento.
 - Espacio: lanzar energía al enemigo más cercano; si no hay enemigos, espera sin disparar.
 - Enter: iniciar, pausar, continuar o interactuar durante el paseo.
-- Escape: cerrar el Oráculo si está abierto; en el resto del juego, volver al menú.
-- Móvil: cruceta y botón ENERGÍA.
+- Escape: cerrar el Oráculo si está abierto; durante la partida, pausar o continuar; en el fin de partida o la visita libre, volver al menú.
+- Móvil: joystick virtual flotante en el panel inferior, con disparo automático mientras se juega con el dedo.
 - Cristal verde: +20 salud. Pasar de fase: +15.
 - El récord local mantiene la clave de la versión anterior.
 
@@ -26,17 +26,17 @@ En la pantalla inicial se puede elegir entre **Aster** (más rápido, energía a
 
 | Fase | Enemigos a eliminar | Tipos | Vida del jefe |
 |---|---:|---|---:|
-| La guardia del templo | 8 | Soldado | 5 |
-| La guardia de bronce | 12 | Soldado y bronce | 8 |
-| La guardia de plata | 15 | Soldado, bronce y plata | 11 |
-| El templo dorado | 18 | Los tres | 14 |
-| La defensa del Olimpo | 22 | Los tres | 18 |
+| La guardia del templo | 8 | Soldado | 22 |
+| La guardia de bronce | 12 | Soldado y bronce | 34 |
+| La guardia de plata | 15 | Soldado, bronce y plata | 48 |
+| El templo dorado | 18 | Los tres | 66 |
+| La defensa del Olimpo | 22 | Los tres | 90 |
 
 Cada categoría usa un sprite diferente. Soldados, bronce y plata tienen 1, 2 y 3 puntos de vida, respectivamente. El jefe dorado tiene cinco variantes de dificultad y comparte el mismo arte, con ligeras variaciones cromáticas. Como en la versión anterior, los jefes pueden atravesar obstáculos para evitar quedar atrapados. Los disparos no atraviesan obstáculos. Una única arena de templo sirve como escenario del prototipo; no se prometen cinco mapas distintos.
 
 ## Animaciones de personajes (2.5)
 
-Los seis personajes conservan sus imágenes originales. `motion.js` genera en memoria un atlas de 126 fotogramas a partir de `img/warriors.png`: reposo (4), marcha (6), ataque (4), daño (3) y carga de energía (4) por personaje. Son poses derivadas por deformación controlada y desplazamientos del arte, no dibujos nuevos de cada postura.
+Los seis personajes conservan sus imágenes originales. `motion.js` genera en memoria un atlas de 126 fotogramas a partir de `img/warriors.webp`: reposo (4), marcha (6), ataque (4), daño (3) y carga de energía (4) por personaje. Son poses derivadas por deformación controlada y desplazamientos del arte, no dibujos nuevos de cada postura.
 
 La orientación horizontal se ajusta al desplazamiento y al disparo. Las animaciones usan el tiempo de juego, por lo que se congelan durante las pausas y anuncios. La generación del atlas tiene una alternativa automática con los sprites estáticos si no es posible crear la textura. El atlas por sí solo no modifica la jugabilidad ni los servicios externos.
 
@@ -72,23 +72,23 @@ Después de las fases 1–4 y antes de la siguiente, el jugador entra en un pati
 
 | Archivo | Resolución | Tamaño de juego |
 |---|---|---|
-| img/paseo.png | 1600 × 1200 | 800 × 600 |
-| img/fuente.png | 512 × 512 | 120 × 120 |
-| img/oraculo.png | 512 × 512 | 80 × 80 |
-| img/estatua.png | 512 × 512 | 110 × 110 |
-| img/portal.png | 512 × 512 | 110 × 110 |
+| img/paseo.webp | 1600 × 1200 | 800 × 600 |
+| img/fuente.webp | 512 × 512 | 120 × 120 |
+| img/oraculo.webp | 512 × 512 | 80 × 80 |
+| img/estatua.webp | 512 × 512 | 110 × 110 |
+| img/portal.webp | 512 × 512 | 110 × 110 |
 
 Se conservan las coordenadas, los radios de interacción, las bendiciones y los servicios de la versión 2.6. Los objetos del paseo son independientes del mapa y pueden sustituirse o moverse en sanctuary.js. El monumento sigue representando un guardián ficticio del universo, no un colaborador real. Prueba del montaje: node tests/sanctuary-art.cjs.
 
 ## Recursos gráficos
 
-Los tres PNG son los originales generados para este prototipo. No hay dependencias de franquicias externas.
+Los gráficos son los originales generados para este prototipo, convertidos a WebP (calidad 85). No hay dependencias de franquicias externas.
 
 | Archivo | Dimensiones | Contenido |
 |---|---|---|
-| img/warriors.png | 1536 × 1024 | 6 personajes: Aster, soldado, bronce, plata, guardián dorado y Nerea |
-| img/props.png | 1536 × 1024 | 6 objetos: roca, columna, olivo, energía azul, cristal de salud y energía roja |
-| img/temple.png | 1448 × 1086 | Mapa de patio del templo, relación 4:3 |
+| img/warriors.webp | 1536 × 1024 | 6 personajes: Aster, soldado, bronce, plata, guardián dorado y Nerea |
+| img/props.webp | 1536 × 1024 | 6 objetos: roca, columna, olivo, energía azul, cristal de salud y energía roja |
+| img/temple.webp | 1448 × 1086 | Mapa de patio del templo, relación 4:3 |
 
 Los dos atlas contienen 3 columnas × 2 filas de 512 píxeles por celda, con transparencia. Phaser carga cada celda por índice (0 a 5, de izquierda a derecha, de arriba abajo). Los personajes tienen animaciones procedurales; no hay sprites direccionales dibujados por separado. Para agregar nuevos tipos de enemigos, ampliar el objeto TYPES y los pools de PHASES de game.js. No es necesario separar los PNG en archivos individuales.
 
@@ -119,12 +119,20 @@ Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistr
 Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser, DOM y SDK, sin red). Validar también con una partida real en el navegador y en móvil. El nivel de dificultad, las animaciones, los mapas adicionales, las traducciones y los anuncios reales quedan pendientes.
 
 
+## Navegación, pantalla y límites (2.9)
+
+- `navigation.js`: los soldados rodean los obstáculos para llegar al jugador y el disparo automático prioriza a los enemigos a la vista. Prueba: `node tests/navigation.cjs`.
+- Durante la partida solo queda la arena, ajustada al alto de la ventana. En teléfonos apaisados el joystick pasa a la izquierda.
+- El Worker rechaza puntajes superiores al máximo alcanzable en cada fase (450, 1.390, 2.870, 4.480 y 6.310). Si se cambian cuotas, puntos o jefes en game.js, actualizar `INVASION_V2_MAX_SCORE`.
+- Hasta 60 envíos cada 10 minutos por dirección IP. Se guarda solo una huella SHA-256 de la IP y el período; las filas vencidas se eliminan con el siguiente envío. Mencionarlo en el aviso de privacidad.
+- Orden de publicación: ejecutar `cloudflare/03_limites.sql` en olimpo-db, reemplazar el bloque de ranking-v2.js en `olimpo-api` y subir el frontend. Estos límites frenan abusos simples; no impiden que un cliente modificado envíe un puntaje verosímil.
+
 ## Ranking global (2.3)
 
 - `rankingEndpoint` en settings.js apunta al Worker de Cloudflare de Invasión. El ranking se habilita exclusivamente en el hostname de producción y la edición propia.
 - El alias público es opcional; un alias vacío significa partida privada sin envío. Se conserva en localStorage. Se informa al jugador que el alias y los resultados son públicos.
 - Tras victoria, derrota definitiva o salir de una derrota sin usar la reanimación disponible, se envía una sola solicitud POST por partida. Abandonar una partida todavía en curso no registra puntajes.
-- Si el jugador dispone de una reanimación, la primera derrota no es definitiva; se espera su decisión. Cerrar la pestaña en ese punto no publica. Una reanimación exitosa conserva el mismo intento.
+- Si el jugador dispone de una reanimación, la primera derrota no es definitiva; se espera su decisión. Si se cierra la pestaña en ese punto, el puntaje se envía al salir o, si falla, en la próxima visita desde ese navegador. Una reanimación exitosa conserva el mismo intento.
 - Las consultas y envíos expiran a los seis segundos y no bloquean ni interrumpen el juego. No se realizan reintentos automáticos de POST para evitar duplicados si el servidor aceptó el registro antes de un timeout.
 - El récord local conserva su clave anterior. Los nombres y otros valores remotos se renderizan con textContent.
 - El Worker debe permitir el origen de producción mediante CORS. CORS no autentica usuarios ni evita manipular puntajes. No ofrecer premios ni competición con dinero sin validaciones de partida en servidor, control de abuso y moderación. No usar nombres reales.

@@ -4,7 +4,7 @@ const root=path.join(__dirname,".."),db=new DatabaseSync(":memory:");
 db.exec("CREATE TABLE scores(id INTEGER PRIMARY KEY,player TEXT,score INTEGER); INSERT INTO scores VALUES (1,'Fernando',3860),(2,'Fernando',3300),(3,'Viteltone',3140); CREATE TABLE presence(session_id TEXT PRIMARY KEY); INSERT INTO presence VALUES ('legacy-session');");
 const schema=fs.readFileSync(path.join(root,"cloudflare/01_schema.sql"),"utf8");
 db.exec(schema);db.exec(schema);
-const D1={prepare(sql){const stmt=db.prepare(sql);return {bind(...params){return {run:async()=>stmt.run(...params)}},all:async()=>({results:stmt.all()})}}};
+const D1={prepare(sql){const stmt=db.prepare(sql);return {bind(...params){return {run:async()=>stmt.run(...params),first:async()=>stmt.get(...params)??null}},all:async()=>({results:stmt.all()})}}};
 const ctx={crypto:webcrypto,TextEncoder,URL,Request,Response,console};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(root,"cloudflare/ranking-v2.js"),"utf8")+"\nglobalThis.handler=handleInvasionRankingV2;",ctx);
@@ -23,7 +23,25 @@ const list=async()=>{const res=await ctx.handler(new Request(url),{DB:D1});asser
  assert.equal((await post("fake",100)).status,400);assert.equal((await post(a,1000001)).status,400);assert.equal((await post(a,1,"fake")).status,400);assert.equal((await post(a,10,"Aster",5,"ab","https://other.example")).status,403);
  assert.equal(db.prepare("SELECT count(*) AS n FROM scores").get().n,3);assert.equal(db.prepare("SELECT count(*) AS n FROM presence").get().n,1);
  assert.equal(db.prepare("SELECT player_hash FROM invasion_records WHERE score=4000").get().player_hash.length,64);
+ // Each phase has its own ceiling.
+ for(const [level,max] of [[1,450],[2,1390],[3,2870],[4,4480],[5,6310]]){
+  const id=webcrypto.randomUUID();
+  assert.equal((await post(id,max+10,"Aster",level)).status,400);assert.equal((await post(id,max,"Aster",level)).status,200);
+ }
+ // 60 submissions per address and window; others and reads are unaffected.
+ const from=(ip,DB=D1)=>ctx.handler(new Request(url,{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,"CF-Connecting-IP":ip},body:JSON.stringify({playerId:b,score:10,character:"Aster",level:1,player:"Fernando"})}),{DB});
+ ctx.Date={now:()=>1e12};
+ assert.equal((await from("203.0.113.5")).status,200); // Table not created yet: still works
+ db.exec(fs.readFileSync(path.join(root,"cloudflare/03_limites.sql"),"utf8"));
+ for(let i=0;i<60;i++)assert.equal((await from("203.0.113.5")).status,200);
+ const limited=await from("203.0.113.5");assert.equal(limited.status,429);assert.equal(limited.headers.get("Retry-After"),"600");
+ assert.equal((await from("203.0.113.6")).status,200);await list();
+ for(let i=0;i<60;i++)await from("2001:db8:1:2::"+i.toString(16));
+ assert.equal((await from("2001:db8:1:2:aaaa:1:1:1")).status,429);
+ assert.ok(db.prepare("SELECT bucket FROM invasion_rate_limits").all().every(x=>/^[0-9a-f]{64}$/.test(x.bucket)));
+ ctx.Date={now:()=>1e12+700000};assert.equal((await from("203.0.113.5")).status,200);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM invasion_rate_limits").get().n,1);
  const preflight=await ctx.handler(new Request(url,{method:"OPTIONS",headers:{Origin:origin}}),{DB:D1});assert.equal(preflight.status,204);assert.equal(preflight.headers.get("Access-Control-Allow-Origin"),origin);
  const noDb=await ctx.handler(new Request(url),{DB:{prepare(){throw Error("DB down")}}});assert.equal(noDb.status,503);
- console.log("PASS: real SQLite schema, atomic best score, two same aliases, rename, ties, concurrent submissions, private hashes, validation, CORS, untouched history/presence");
+ console.log("PASS: real SQLite schema, atomic best score, two same aliases, rename, ties, concurrent submissions, private hashes, validation, phase ceilings, rate limit, CORS, untouched history/presence");
 })().catch(e=>{console.error(e);process.exitCode=1});

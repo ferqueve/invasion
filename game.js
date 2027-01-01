@@ -22,18 +22,18 @@ const BOSS_ATTACKS=[
  {kind:"cycle",interval:3600,warning:750,range:700,damage:12,speed:170}
 ];
 const PHASES=[
- {name:"La guardia del templo",quota:8,pool:["soldier"],boss:{hp:5,speed:76,damage:20,size:68,frame:4,tint:0xffffff,points:80}},
- {name:"La guardia de bronce",quota:12,pool:["soldier","soldier","bronze"],boss:{hp:8,speed:85,damage:24,size:72,frame:4,tint:0xffd6b0,points:120}},
- {name:"La guardia de plata",quota:15,pool:["soldier","bronze","bronze","silver"],boss:{hp:11,speed:95,damage:28,size:75,frame:4,tint:0xc9e4ff,points:160}},
- {name:"El templo dorado",quota:18,pool:["soldier","bronze","silver","silver"],boss:{hp:14,speed:105,damage:32,size:80,frame:4,tint:0xffffff,points:200}},
- {name:"La defensa del Olimpo",quota:22,pool:["soldier","bronze","silver","silver"],boss:{hp:18,speed:112,damage:36,size:86,frame:4,tint:0xffbf70,points:300}}
+ {name:"La guardia del templo",quota:8,pool:["soldier"],boss:{hp:22,speed:76,damage:20,size:68,frame:4,tint:0xffffff,points:80}},
+ {name:"La guardia de bronce",quota:12,pool:["soldier","soldier","bronze"],boss:{hp:34,speed:85,damage:24,size:72,frame:4,tint:0xffd6b0,points:120}},
+ {name:"La guardia de plata",quota:15,pool:["soldier","bronze","bronze","silver"],boss:{hp:48,speed:95,damage:28,size:75,frame:4,tint:0xc9e4ff,points:160}},
+ {name:"El templo dorado",quota:18,pool:["soldier","bronze","silver","silver"],boss:{hp:66,speed:105,damage:32,size:80,frame:4,tint:0xffffff,points:200}},
+ {name:"La defensa del Olimpo",quota:22,pool:["soldier","bronze","silver","silver"],boss:{hp:90,speed:112,damage:36,size:86,frame:4,tint:0xffbf70,points:300}}
 ];
 const ad=window.InvasionAds;
 const ranking=window.InvasionRanking;
 const presence=window.InvasionPresence;
 const motion=window.InvasionMotion;
 const effects=window.InvasionEffects;
-const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, room=window.InvasionRoom;
+const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, navigation=window.InvasionNavigation, room=window.InvasionRoom;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -43,16 +43,30 @@ const formatTime=ms=>pad(Math.floor(ms/60000),2)+":"+pad(Math.floor(ms/1000)%60,
 let best=0;try{const n=Number(localStorage.getItem(BEST_KEY));if(Number.isFinite(n)&&n>=0)best=n}catch{}
 $("best").textContent=pad(best);
 let scene=null;
-const touch={up:false,down:false,left:false,right:false,fire:false}, touchPointers=[];
-function clearTouch(){for(const pointers of touchPointers)pointers.clear();for(const k of Object.keys(touch))touch[k]=false;document.querySelectorAll("[data-key]").forEach(b=>b.classList.remove("pressed"))}
-document.querySelectorAll("[data-key]").forEach(button=>{
- const key=button.dataset.key, pointers=new Set();touchPointers.push(pointers);
- const refresh=()=>{touch[key]=pointers.size>0;button.classList.toggle("pressed",touch[key])};
- button.addEventListener("pointerdown",e=>{e.preventDefault();if(!["running","sanctuary"].includes(scene?.phase)||scene.phase==="sanctuary"&&key==="fire")return;pointers.add(e.pointerId);try{button.setPointerCapture(e.pointerId)}catch{}refresh()});
- const release=e=>{pointers.delete(e.pointerId);refresh()};
- for(const name of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(name,release);
- button.addEventListener("contextmenu",e=>e.preventDefault());
+// Floating virtual joystick: it centers where the thumb lands and gives any direction.
+// While the run is played by touch, energy is launched automatically.
+const STICK_RADIUS=48,STICK_DEADZONE=.2;
+const touch={x:0,y:0,auto:false},stickZone=$("touch-controls"),stick=$("joystick"),knob=$("joystick-knob");
+let stickPointer=null,stickX=0,stickY=0;
+function clearTouch(){stickPointer=null;touch.x=touch.y=0;knob.style.transform="";stick.style.left=stick.style.top="";stick.classList.remove("pressed")}
+function moveStick(e){
+ const dx=e.clientX-stickX,dy=e.clientY-stickY,d=Math.hypot(dx,dy),reach=Math.min(d,STICK_RADIUS);
+ const ux=d?dx/d:0,uy=d?dy/d:0,active=d>=STICK_RADIUS*STICK_DEADZONE;
+ touch.x=active?ux:0;touch.y=active?uy:0;
+ knob.style.transform="translate("+ux*reach+"px,"+uy*reach+"px)";
+}
+stickZone.addEventListener("pointerdown",e=>{
+ if(stickPointer!==null||!["running","sanctuary"].includes(scene?.phase))return;
+ e.preventDefault();stickPointer=e.pointerId;touch.auto=true;
+ try{stickZone.setPointerCapture(e.pointerId)}catch{}
+ const box=stickZone.getBoundingClientRect(),half=stick.offsetWidth/2;
+ const x=Math.max(half,Math.min(box.width-half,e.clientX-box.left)),y=Math.max(half,Math.min(box.height-half,e.clientY-box.top));
+ stick.style.left=x+"px";stick.style.top=y+"px";stickX=box.left+x;stickY=box.top+y;
+ stick.classList.add("pressed");moveStick(e);
 });
+stickZone.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)moveStick(e)});
+for(const name of ["pointerup","pointercancel","lostpointercapture"])stickZone.addEventListener(name,e=>{if(e.pointerId===stickPointer)clearTouch()});
+stickZone.addEventListener("contextmenu",e=>e.preventDefault());
 const overlay=$("overlay"),primary=$("primary"),secondary=$("secondary"),pauseBtn=$("pause-btn");
 document.querySelectorAll("[data-hero]").forEach(button=>button.addEventListener("click",()=>{
  if(scene?.phase!=="menu"||!Object.hasOwn(HEROES,button.dataset.hero))return;
@@ -64,6 +78,12 @@ function setOverlay(kicker,title,description,action,secondaryAction=null,results
  $("results").replaceChildren();$("results").hidden=!results;
  if(results)for(const [label,value] of results){const item=document.createElement("div"),labelEl=document.createElement("span"),valueEl=document.createElement("strong");labelEl.textContent=label;valueEl.textContent=value;item.append(labelEl,valueEl);$("results").append(item)}
  $("hero-selector").hidden=true;$("upgrade-options").hidden=true;reward.hidden=true;reward.disabled=false;primary.disabled=false;primary.textContent=action;secondary.hidden=!secondaryAction;secondary.textContent=secondaryAction||"";overlay.hidden=false;
+}
+// While playing only the arena remains, sized to fit the window.
+function setPlaying(on){
+ if(document.body?.classList.contains("playing")===on)return;
+ document.body?.classList.toggle("playing",on);
+ window.scrollTo?.(0,0);scene?.scale?.refresh();
 }
 function syncHud(s){
  $("score").textContent=pad(s.score);$("health-value").textContent=s.health;
@@ -77,11 +97,11 @@ function rememberBest(score){if(score>best){best=score;try{localStorage.setItem(
 if(typeof Phaser==="undefined"){setOverlay("NO DISPONIBLE","No se pudo cargar Phaser","Comprobá tu conexión y volvé a cargar la página.","Recargar");primary.onclick=()=>location.reload();return}
 class InvasionScene extends Phaser.Scene{
  constructor(){super({key:"invasion"})}
- init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;this.roomClient=null;this.roomMoving=false;}
+ init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;this.roomClient=null;this.roomMoving=false;this.pausedFrom="running";this.walls=[];this.solid=null;this.path=null;}
  preload(){
-   this.load.image("temple","img/temple.png");
-   this.load.spritesheet("warriors","img/warriors.png",{frameWidth:512,frameHeight:512});
-   this.load.spritesheet("props","img/props.png",{frameWidth:512,frameHeight:512});
+   this.load.image("temple","img/temple.webp");
+   this.load.spritesheet("warriors","img/warriors.webp",{frameWidth:512,frameHeight:512});
+   this.load.spritesheet("props","img/props.webp",{frameWidth:512,frameHeight:512});
    sanctuary.preload(this);
    this.load.on("loaderror",file=>{
     if(sanctuary.isOptional(file.key)){console.warn("Arte del paseo no disponible: "+file.key+". Se usará el patio alternativo.");return}
@@ -119,14 +139,14 @@ class InvasionScene extends Phaser.Scene{
   this.physics.add.overlap(this.player,this.enemyBullets,this.hitEnemyBullet,null,this);
   this.physics.add.overlap(this.player,this.hearts,this.collectHeart,null,this);
   syncHud(this);
-  this.phase="menu";presence?.setState("menu");ranking?.openMenu();this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  this.phase="menu";setPlaying(false);presence?.setState("menu");ranking?.openMenu();this.physics.pause();pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   setOverlay("ELEGÍ TU GUERRERO","Invasión","Defendé el Olimpo en cinco fases, o visitá el paseo social. Allí, tu alias y personaje son visibles para quienes estén de visita.","Jugar","Visitar el paseo");
   $("hero-selector").hidden=false;
   primary.onclick=()=>this.begin();secondary.onclick=()=>this.openSocial();
   if(this.autostart)this.begin();
  }
  placeObstacles(){
-  const positions=[];
+  const positions=[];this.walls=[];
   for(let attempt=0;positions.length<15&&attempt<300;attempt++){
    const x=Phaser.Math.Between(75,WIDTH-75),y=Phaser.Math.Between(75,HEIGHT-75);
    if(Phaser.Math.Distance.Between(x,y,WIDTH/2,HEIGHT/2)<105)continue;
@@ -134,9 +154,10 @@ class InvasionScene extends Phaser.Scene{
    positions.push({x,y});
   }
   for(const p of positions){
-   const frame=Phaser.Math.Between(0,2);
+   const frame=Phaser.Math.Between(0,2);this.walls.push({x:p.x,y:p.y,half:frame===2?33:29});
    this.obstacles.create(p.x,p.y,"props",frame).setDisplaySize(frame===2?66:58,frame===2?66:58).refreshBody().setDepth(1);
   }
+  this.solid=navigation?.grid(this.walls);
  }
  warriorTexture(){return this.motionReady?motion.KEY:"warriors"}
  warriorFrame(id){return this.motionReady?motion.frame(id,"idle",0):id}
@@ -158,11 +179,11 @@ class InvasionScene extends Phaser.Scene{
   this.player.body.setSize(this.player.width*.53,this.player.height*.64,true);
  }
  begin(){
-  if(this.phase!=="menu")return;const alias=ranking?ranking.begin(): "";if(alias===null)return;this.rankingAlias=alias;presence?.setState("playing");$("hero-selector").hidden=true;clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;pauseBtn.textContent="Pausa";syncHud(this);
+  if(this.phase!=="menu")return;const alias=ranking?ranking.begin(): "";if(alias===null)return;this.rankingAlias=alias;presence?.setState("playing");$("hero-selector").hidden=true;setPlaying(true);clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;pauseBtn.textContent="Pausa";syncHud(this);
  }
  togglePause(){
-  if(this.phase==="running"){this.phase="paused";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.textContent="Continuar";setOverlay("EN PAUSA","Pausa","La partida está detenida. Continuá cuando quieras.","Continuar","Volver al menú");primary.onclick=()=>this.togglePause();secondary.onclick=()=>this.toMenu()}
-  else if(this.phase==="paused"){clearTouch();this.phase="running";this.physics.resume();overlay.hidden=true;pauseBtn.textContent="Pausa"}
+  if(this.phase==="running"||this.phase==="sanctuary"&&!this.rest?.social){this.pausedFrom=this.phase;this.roomMoving=false;this.phase="paused";this.physics.pause();this.player.body.setVelocity(0);clearTouch();pauseBtn.textContent="Continuar";setOverlay("EN PAUSA","Pausa","La partida está detenida. Continuá cuando quieras.","Continuar","Volver al menú");primary.onclick=()=>this.togglePause();secondary.onclick=()=>this.toMenu()}
+  else if(this.phase==="paused"){clearTouch();this.phase=this.pausedFrom;this.physics.resume();overlay.hidden=true;pauseBtn.textContent="Pausa"}
  }
  toMenu(){if(this.phase==="ad")return;this.closeRoom();presence?.setState("menu");if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:false})}
  retry(){if(this.phase==="ad")return;this.closeRoom();if(this.phase==="ended")this.publishFinalScore();clearTouch();this.scene.restart({autostart:true})}
@@ -181,7 +202,7 @@ class InvasionScene extends Phaser.Scene{
   e.attack=boss?BOSS_ATTACKS[this.wave-1]:type.attack;
   e.ranged=Boolean(type.ranged);
   e.baseTint=type.tint;
-  e.nextAttack=this.elapsed+(boss?2200:Phaser.Math.Between(1800,3600));
+  e.nextAttack=this.elapsed+(boss?700:Phaser.Math.Between(1800,3600));
   e.chargeUntil=null;e.burstRemaining=0;e.patternIndex=0;
   if(boss){this.boss=e;this.floatText(x,y,"¡JEFE!","#ffdc72")}
   this.physics.moveToObject(e,this.player,e.speed);
@@ -192,11 +213,21 @@ class InvasionScene extends Phaser.Scene{
   if(e.isBoss&&(e.chargeUntil!==null||e.burstRemaining>0)){e.body.setVelocity(0);return}
   if(e.ranged){
    const dx=this.player.x-e.x,dy=this.player.y-e.y,d=Math.hypot(dx,dy);
-   if(d>260){this.physics.moveToObject(e,this.player,e.speed);return}
+   if(d>260||this.hidden(e)){this.chase(e);return}
    if(d>0&&d<145){e.body.setVelocity(-dx/d*e.speed*.75,-dy/d*e.speed*.75);return}
    e.body.setVelocity(0);return;
   }
-  this.physics.moveToObject(e,this.player,e.speed);
+  this.chase(e);
+ }
+ hidden(e){return Boolean(navigation?.blocked(this.player.x,this.player.y,e.x,e.y,this.walls))}
+ // Straight to the player when the way is clear; otherwise walk around the obstacles.
+ chase(e){
+  let to=this.player;
+  if(!e.isBoss&&navigation&&this.solid&&navigation.blocked(e.x,e.y,to.x,to.y,this.walls,navigation.BODY)){
+   this.path??=navigation.field(to.x,to.y,this.solid);
+   to=navigation.next(e.x,e.y,this.path,this.solid)||to;
+  }
+  this.physics.moveToObject(e,to,e.speed);
  }
  fireHostile(e,angle){
   if(this.phase!=="running"||!e.active||this.enemyBullets.countActive(true)>=80)return;
@@ -263,13 +294,14 @@ class InvasionScene extends Phaser.Scene{
  stats(){return progression.stats(this.hero,this.upgrades)}
  shoot(){
   if(this.phase!=="running")return;
-  // Find the closest living enemy from the player's current position.
+  // Closest living enemy in sight; if all are covered, the closest one.
   const px=this.player.x,py=this.player.y;
-  let target=null,nearestSquared=Infinity;
+  let target=null,nearestSquared=Infinity,targetHidden=true;
   for(const e of this.enemies.getChildren()){
    if(!e.active)continue;
    const dx=e.x-px,dy=e.y-py,d2=dx*dx+dy*dy;
-   if(d2<nearestSquared){target=e;nearestSquared=d2}
+   const hidden=this.hidden(e);
+   if(hidden===targetHidden?d2<nearestSquared:!hidden){target=e;nearestSquared=d2;targetHidden=hidden}
   }
   // Aim independently of movement. Without a target, wait instead of firing blindly.
   if(!target){this.nextShot=this.elapsed+50;return}
@@ -322,7 +354,7 @@ class InvasionScene extends Phaser.Scene{
   if(this.phase!=="menu")return;
   const alias=$("ranking-alias")?.value||"";
   if($("ranking-alias"))$("ranking-alias").disabled=true;
-  this.enterPaseo(true,alias);
+  setPlaying(true);this.enterPaseo(true,alias);
  }
  completePhase(){
   if(this.phase!=="running")return;
@@ -458,14 +490,22 @@ class InvasionScene extends Phaser.Scene{
  publishFinalScore(){
   if(!this.finished||this.rankingSent)return;
   this.rankingSent=true;
-  ranking?.submit({player:this.rankingAlias,character:this.hero.name,score:this.score,level:this.wave});
+  ranking?.submit(this.finalScore());
  }
+ finalScore(){return {player:this.rankingAlias,character:this.hero.name,score:this.score,level:this.wave}}
  end(victory){
   if(this.finished)return;this.finished=true;this.phase="ended";presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
   setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
-  if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive();ranking?.pendingRevival(this.rankingAlias);if(this.rankingAlias)$("overlay-description").textContent+=" Si no revivís, tu puntaje se publicará al volver al menú o jugar de nuevo."}
+  if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=ad.mode==="demo"?"Probar anuncio y revivir":"Ver anuncio y revivir";reward.onclick=()=>this.tryRevive();ranking?.pendingRevival(this.finalScore())}
   else this.publishFinalScore();
+ }
+ direction(){
+  const held=name=>this.cursors[name].isDown||this.keys[name].isDown;
+  const dx=Number(held("right"))-Number(held("left")),dy=Number(held("down"))-Number(held("up"));
+  // Keyboard has priority, and returns firing to the space bar.
+  if(dx||dy){touch.auto=false;return {dx,dy}}
+  return {dx:touch.x,dy:touch.y};
  }
  update(_time,delta){
   if(this.roomClient){
@@ -473,13 +513,13 @@ class InvasionScene extends Phaser.Scene{
    catch(error){this.closeRoom();$("room-status").textContent="Paseo en modo individual"}
   }
   if(!this.keys||this.phase==="ad"||document.activeElement?.id==="ranking-alias")return;
-  if(Phaser.Input.Keyboard.JustDown(this.keys.esc)){if(this.phase==="sanctuaryChoice")this.closeOracle();else if(this.phase!=="menu"&&this.phase!=="error")this.toMenu();return}
+  if(Phaser.Input.Keyboard.JustDown(this.keys.esc)){if(this.phase==="sanctuaryChoice")this.closeOracle();else if(this.phase==="running"||this.phase==="paused"||this.phase==="sanctuary"&&!this.rest?.social)this.togglePause();else if(this.phase!=="menu"&&this.phase!=="error")this.toMenu();return}
   if(Phaser.Input.Keyboard.JustDown(this.keys.enter)&&document.activeElement?.tagName!=="BUTTON"){
    if(this.phase==="menu")this.begin();else if(this.phase==="ended")this.retry();else if(this.phase==="sanctuary")this.interactSanctuary();else if(this.phase==="sanctuaryChoice")this.closeOracle();else this.togglePause();
    return;
   }
   if(this.phase==="sanctuary"){
-   const dx=Number(touch.right||this.cursors.right.isDown||this.keys.right.isDown)-Number(touch.left||this.cursors.left.isDown||this.keys.left.isDown),dy=Number(touch.down||this.cursors.down.isDown||this.keys.down.isDown)-Number(touch.up||this.cursors.up.isDown||this.keys.up.isDown);
+   const {dx,dy}=this.direction();
    this.roomMoving=Boolean(dx||dy);
    const length=Math.hypot(dx,dy)||1;
    this.player.body.setVelocity(dx/length*this.stats().speed,dy/length*this.stats().speed);
@@ -489,10 +529,9 @@ class InvasionScene extends Phaser.Scene{
   }
   if(this.phase!=="running")return;
   this.elapsed+=Math.min(delta,100);this.player.setAlpha(this.elapsed<this.invulnerableUntil&&Math.floor(this.elapsed/100)%2===0?.45:1);
-  const left=touch.left||this.cursors.left.isDown||this.keys.left.isDown,right=touch.right||this.cursors.right.isDown||this.keys.right.isDown,up=touch.up||this.cursors.up.isDown||this.keys.up.isDown,down=touch.down||this.cursors.down.isDown||this.keys.down.isDown;
-  const dx=Number(right)-Number(left),dy=Number(down)-Number(up);
+  const {dx,dy}=this.direction();
   if(dx||dy){this.aim.set(dx,dy).normalize();this.player.body.setVelocity(this.aim.x*this.stats().speed,this.aim.y*this.stats().speed)}else this.player.body.setVelocity(0);
-  if((touch.fire||this.keys.fire.isDown)&&this.elapsed>=this.nextShot)this.shoot();
+  if((touch.auto||this.keys.fire.isDown)&&this.elapsed>=this.nextShot)this.shoot();
   if(!this.bossDefeated&&this.elapsed>=this.nextEnemy){
    const quotaReached=this.kills>=PHASES[this.wave-1].quota;
    if(!quotaReached)this.spawnEnemy();else if(!this.boss?.active)this.spawnEnemy(true);
@@ -500,7 +539,7 @@ class InvasionScene extends Phaser.Scene{
   }
   if(this.elapsed>=this.nextHeart){this.spawnHeart();this.nextHeart=this.elapsed+10000}
   for(const e of this.enemies.getChildren())if(e.active)this.updateEnemyAttack(e);
-  if(this.elapsed-this.lastSteer>=200){for(const e of this.enemies.getChildren())this.steerEnemy(e);this.lastSteer=this.elapsed}
+  if(this.elapsed-this.lastSteer>=100){this.path=null;for(const e of this.enemies.getChildren())this.steerEnemy(e);this.lastSteer=this.elapsed}
   this.animateWarriors(dx,dy);
   for(const b of this.enemyBullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>5000))b.destroy();
   for(const b of this.bullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>2300))b.destroy();
