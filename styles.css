@@ -153,3 +153,5 @@ body:not(.playing) .stage{max-height:none}
  .playing .arena{height:calc(100vh - 16px);height:calc(100dvh - 16px)}
  .playing .arena .stage,.playing .arena:has(.overlay:not([hidden])) .stage{aspect-ratio:auto;flex:1 1 0;height:auto;min-height:0}
 }
+
+.sanctuary-info .phase-bonus{color:#f3d784;font-weight:700}

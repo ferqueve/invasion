@@ -24,9 +24,9 @@ const list=async()=>{const res=await ctx.handler(new Request(url),{DB:D1});asser
  assert.equal(db.prepare("SELECT count(*) AS n FROM scores").get().n,3);assert.equal(db.prepare("SELECT count(*) AS n FROM presence").get().n,1);
  assert.equal(db.prepare("SELECT player_hash FROM invasion_records WHERE score=4000").get().player_hash.length,64);
  // Each phase has its own ceiling.
- for(const [level,max] of [[1,450],[2,1390],[3,2870],[4,4480],[5,6310]]){
+ for(const [level,max] of [[1,750],[2,1990],[3,3770],[4,5680],[5,7810]]){
   const id=webcrypto.randomUUID();
-  assert.equal((await post(id,max+10,"Aster",level)).status,400);assert.equal((await post(id,max,"Aster",level)).status,200);
+  assert.equal((await post(id,max+1,"Aster",level)).status,400);assert.equal((await post(id,max,"Aster",level)).status,200);
  }
  // 60 submissions per address and window; others and reads are unaffected.
  const from=(ip,DB=D1)=>ctx.handler(new Request(url,{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,"CF-Connecting-IP":ip},body:JSON.stringify({playerId:b,score:10,character:"Aster",level:1,player:"Fernando"})}),{DB});

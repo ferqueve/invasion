@@ -17,6 +17,8 @@ vm.runInNewContext(read('progression.js'),ctx);
 vm.runInNewContext(read('navigation.js'),ctx);
 vm.runInNewContext(read('sanctuary.js'),ctx);
 ctx.window.InvasionSanctuary={...ctx.window.InvasionSanctuary,build:()=>[{destroy(){}}]};
+vm.runInNewContext(read('boss-shield.js'),ctx);
+vm.runInNewContext(read('scoring.js'),ctx);
 vm.runInNewContext(read('game.js'),ctx);
 const s=new SceneClass();
 s.init({});s.player=sprite(400,300);s.enemies=group();s.bullets=group();s.hearts=group();s.enemyBullets=group();s.obstacles=group();s.physics={pause(){s.paused=true},resume(){s.paused=false},moveToObject(){}};s.floatText=()=>{};s.phase='menu';s.begin();
@@ -24,7 +26,7 @@ function shoot(e){s.hitBullet(s.bullets.create(0,0),e)}
 function at(id){const p=ctx.window.InvasionSanctuary.spots.find(p=>p.id===id);s.player.x=p.x;s.player.y=p.y}
 function oracle(){at("oracle");s.interactSanctuary();assert.equal(s.phase,"sanctuaryChoice")}
 function leave(){oracle();const choice=s.rest.offered[0];assert.equal(s.selectUpgrade(choice.id),true);at("portal");s.interactSanctuary();assert.equal(s.phase,"running")}
-function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i++){s.spawnEnemy(false);const e=s.enemies.getChildren().at(-1);assert.ok(e.active);assert.equal(e.key,"warriors");assert.ok([1,2,3].includes(e.frame));while(e.active)shoot(e)}assert.equal(s.kills,quota);s.spawnEnemy(true);assert.ok(s.boss?.active);const boss=s.boss;assert.equal(boss.frame,4);while(boss.active)shoot(boss)}
+function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i++){s.spawnEnemy(false);const e=s.enemies.getChildren().at(-1);assert.ok(e.active);assert.equal(e.key,"warriors");assert.ok([1,2,3].includes(e.frame));while(e.active)shoot(e)}assert.equal(s.kills,quota);s.spawnEnemy(true);assert.ok(s.boss?.active);const boss=s.boss;assert.equal(boss.frame,4);while(boss.active){s.elapsed+=1000;shoot(boss)}}
 (async()=>{
  assert.equal(s.phase,'running');assert.equal(s.hero.name,'Aster');s.shoot();assert.equal(s.bullets.countActive(),0);const target=s.enemies.create(510,300);s.shoot();target.destroy();assert.equal(s.bullets.getChildren().at(-1).key,'props');assert.equal(s.bullets.getChildren().at(-1).frame,3);const wallHit=s.bullets.getChildren().at(-1);assert.equal(wallHit.impactColor,1);s.hitObstacle(wallHit);s.hitObstacle(wallHit);assert.equal(wallHit.active,false);assert.equal(fxCalls.impact,1);s.togglePause();assert.equal(s.paused,true);s.togglePause();assert.equal(s.paused,false);
  // Real targeting geometry and shared cooldown for held fire / touch auto-fire.
@@ -44,7 +46,23 @@ function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i+
  s.update(0,100);assert.equal(s.bullets.countActive(),2);
  s.keys.fire.isDown=false;s.enemies.clear();s.bullets.clear();s.elapsed=0;s.nextEnemy=850;s.nextHeart=10000;s.nextShot=0;s.lastSteer=0;
  console.log("PASS: alcance de 300, objetivo visible, no dispara a cubierto, cadencia de 500 ms.");
- winPhase();assert.equal(fxCalls.death,9);assert.equal(s.phase,'sanctuary');
+ // Boss shield integration: first hit damages; repeats are blocked without rearming.
+ const shielded=s.enemies.create(500,300);shielded.isBoss=true;shielded.hp=10;shielded.displayWidth=68;s.boss=shielded;
+ s.elapsed=100;let bullet=s.bullets.create(480,300);bullet.approachAngle=Math.PI;s.hitBullet(bullet,shielded);
+ assert.equal(shielded.hp,9);assert.equal(shielded.guard.until,1100);
+ s.elapsed=450;bullet=s.bullets.create(480,300);bullet.approachAngle=Math.PI;s.hitBullet(bullet,shielded);
+ assert.equal(shielded.hp,9);assert.equal(shielded.guard.until,1100);assert.equal(bullet.active,false);
+ // A world-space arc is drawn precisely on the defended side.
+ let arcs=[];s.shieldArt={clear(){},lineStyle(){return this},beginPath(){return this},arc(...args){arcs.push(args);return this},strokePath(){return this}};
+ s.drawBossShield();assert.equal(arcs.length,3);assert.equal(arcs[0][3],Math.PI-Math.PI/4);assert.equal(arcs[0][4],Math.PI+Math.PI/4);
+ // Flanking removes it early, then rearms on the new incoming angle.
+ s.player.x=500;s.player.y=200;s.drawBossShield();assert.equal(shielded.guard,null);
+ bullet=s.bullets.create(500,280);bullet.approachAngle=-Math.PI/2;s.hitBullet(bullet,shielded);assert.equal(shielded.hp,8);
+ assert.equal(shielded.guard.angle,-Math.PI/2);
+ s.elapsed=1450;bullet=s.bullets.create(500,280);bullet.approachAngle=-Math.PI/2;s.hitBullet(bullet,shielded);assert.equal(shielded.hp,7);
+ s.boss=null;shielded.destroy();s.player.x=400;s.player.y=300;s.elapsed=0;s.enemies.clear();s.bullets.clear();
+ console.log("PASS: daño inicial, bloqueo sin extensión, arco visible, flanqueo, reactivación y expiración.");
+ winPhase();assert.equal(fxCalls.death,9);assert.equal(s.phase,'sanctuary');assert.equal(s.phaseBonuses[0].health,100);assert.equal(s.phaseBonuses[0].speed,200);assert.equal(s.score,460);assert.match(get('phase-bonus').textContent,/rapidez \+200 · salud \+100/);s.awardPhaseBonus();assert.equal(s.score,460);
  assert.equal(s.enemies.countActive(),0);assert.equal(s.bullets.countActive(),0);assert.equal(s.enemyBullets.countActive(),0);
  s.keys=Object.fromEntries(["up","down","left","right","fire","enter","esc"].map(k=>[k,{isDown:false}]));s.cursors=s.keys;
  const elapsed=s.elapsed;s.update(1000,16);assert.equal(s.elapsed,elapsed);
@@ -53,13 +71,13 @@ function winPhase(){const quota=[8,12,15,18,22][s.wave-1];for(let i=0;i<quota;i+
  oracle();const old=s.rest.offered.map(o=>o.id).join(",");
  adResult=false;await s.rerollOptions();assert.equal(s.phase,"sanctuaryChoice");assert.equal(s.rest.offered.map(o=>o.id).join(","),old);assert.equal(adCalls.pop(),"rewarded");
  await s.rerollOptions();assert.equal(adCalls.length,0);assert.equal(s.selectUpgrade("fake"),false);
- assert.equal(s.selectUpgrade(s.rest.offered[0].id),true);assert.equal(s.selectUpgrade("speed"),false);at("portal");s.interactSanctuary();assert.equal(s.wave,2);
- winPhase();assert.equal(s.phase,'sanctuary');oracle();const prev=s.rest.offered.map(o=>o.id);
+ assert.equal(s.selectUpgrade(s.rest.offered[0].id),true);assert.equal(s.selectUpgrade("speed"),false);at("portal");s.interactSanctuary();assert.equal(s.wave,2);assert.equal(s.phaseStartedAt,s.elapsed);
+ s.health=72;winPhase();assert.equal(s.phase,'sanctuary');assert.equal(s.phaseBonuses[1].health,72);const beforeHeal=s.score;at("fountain");s.interactSanctuary();assert.equal(s.health,87);assert.equal(s.score,beforeHeal);oracle();const prev=s.rest.offered.map(o=>o.id);
  adResult=true;await s.rerollOptions();assert.ok(s.rest.offered.some(o=>!prev.includes(o.id)));assert.equal(adCalls.pop(),"rewarded");assert.equal(s.selectUpgrade(s.rest.offered[0].id),true);at("portal");s.interactSanctuary();assert.equal(s.wave,3);
  adResult=false;
  s.health=0;s.end(false);await s.tryRevive();assert.equal(s.health,0);assert.equal(s.phase,'ended');assert.equal(s.revived,false);
  adResult=true;await s.tryRevive();assert.equal(s.health,50);assert.equal(s.revived,true);assert.equal(s.phase,'running');
- winPhase();leave();assert.equal(s.wave,4);winPhase();leave();assert.equal(s.wave,5);winPhase();assert.equal(s.phase,'ended');assert.equal(get('overlay-title').textContent,'¡Victoria!');assert.equal(get('reward').hidden,true);
+ winPhase();leave();assert.equal(s.wave,4);winPhase();leave();assert.equal(s.wave,5);winPhase();assert.equal(s.phase,'ended');assert.equal(get('overlay-title').textContent,'¡Victoria!');assert.equal(get('reward').hidden,true);assert.equal(s.phaseBonuses.length,5);assert.equal(s.speedBonus,s.phaseBonuses.reduce((n,b)=>n+b.speed,0));assert.equal(s.healthBonus,s.phaseBonuses.reduce((n,b)=>n+b.health,0));assert.match(get('overlay-description').textContent,/Combate: .+Rapidez: .+Salud:/);
  console.log('PASS: pausa, cinco fases, paseo, fuente, bendiciones, renovación cancelada y completa, reanimación, victoria.');
  // Independently test the real adapter with a fake SDK (never contacts the network).
  const fakeDoc={...doc,head:{append(){}}};const win={INVASION_SETTINGS:{edition:'portal',adMode:'gd',gameId:'test'},gdsdk:{showAd(){return Promise.resolve()}}};

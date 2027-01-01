@@ -34,6 +34,7 @@ const presence=window.InvasionPresence;
 const motion=window.InvasionMotion;
 const effects=window.InvasionEffects;
 const progression=window.InvasionProgression, sanctuary=window.InvasionSanctuary, navigation=window.InvasionNavigation, camera=window.InvasionCamera, room=window.InvasionRoom;
+const guard=window.InvasionBossShield, scoring=window.InvasionScoring;
 const reward=$("reward");
 if(settings.edition==="portal")document.querySelectorAll("[data-external]").forEach(x=>x.remove());
 else if(/^https:\/\//i.test(settings.projectUrl||"")){const link=$("project-link");link.href=settings.projectUrl;link.hidden=false}
@@ -114,7 +115,7 @@ function rememberBest(score){if(score>best){best=score;try{localStorage.setItem(
 if(typeof Phaser==="undefined"){setOverlay("NO DISPONIBLE","No se pudo cargar Phaser","Comprobá tu conexión y volvé a cargar la página.","Recargar");primary.onclick=()=>location.reload();return}
 class InvasionScene extends Phaser.Scene{
  constructor(){super({key:"invasion"})}
- init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;this.roomClient=null;this.roomMoving=false;this.pausedFrom="running";this.walls=[];this.solid=null;this.path=null;}
+ init(data){this.autostart=Boolean(data?.autostart);this.hero=HEROES[selectedHero];this.phase="loading";this.score=0;this.health=100;this.wave=1;this.elapsed=0;this.phaseStartedAt=0;this.phaseBonuses=[];this.speedBonus=0;this.healthBonus=0;this.nextEnemy=850;this.nextHeart=10000;this.nextShot=0;this.lastSteer=0;this.aim=new Phaser.Math.Vector2(1,0);this.finished=false;this.kills=0;this.boss=null;this.bossDefeated=false;this.revived=false;this.lastAd=0;this.invulnerableUntil=0;this.failedAsset=null;this.rankingAlias="";this.rankingSent=false;this.upgrades=progression.fresh();this.sanctuaryObjects=[];this.rest=null;this.roomClient=null;this.roomMoving=false;this.pausedFrom="running";this.walls=[];this.solid=null;this.path=null;}
  preload(){
    this.load.image("temple","img/temple.webp");
    this.load.spritesheet("warriors","img/warriors.webp",{frameWidth:512,frameHeight:512});
@@ -146,6 +147,7 @@ class InvasionScene extends Phaser.Scene{
    art.generateTexture("hostile-energy",32,32);art.destroy();
   }
   this.guides=this.add.graphics().setDepth(7);
+  this.shieldArt=this.add.graphics().setDepth(5);
   this.placeObstacles();
   this.cursors=this.input.keyboard.createCursorKeys();
   const keys=Phaser.Input.Keyboard.KeyCodes;
@@ -223,7 +225,7 @@ class InvasionScene extends Phaser.Scene{
   e.baseTint=type.tint;
   e.nextAttack=this.elapsed+(boss?700:Phaser.Math.Between(1800,3600));
   e.chargeUntil=null;e.burstRemaining=0;e.patternIndex=0;
-  if(boss){this.boss=e;this.floatText(x,y,"¡JEFE!","#ffdc72")}
+  if(boss){e.guard=null;e.lastGuardPhrase=-Infinity;this.boss=e;this.floatText(x,y,"¡JEFE!","#ffdc72")}
   this.physics.moveToObject(e,this.player,e.speed);
  }
  // Silver fighters prefer distance; charged guardians hold still before releasing energy.
@@ -332,7 +334,7 @@ class InvasionScene extends Phaser.Scene{
   for(const spread of stats.twin?[-.11,.11]:[0]){
    const vx=Math.cos(angle+spread),vy=Math.sin(angle+spread);
    const b=this.bullets.create(px+vx*offset,py+vy*offset,"props",this.hero.projectile).setDisplaySize(22,22).setDepth(4);
-   b.born=this.elapsed;b.damage=stats.damage;b.body.setVelocity(vx*stats.bulletSpeed,vy*stats.bulletSpeed);
+   b.born=this.elapsed;b.damage=stats.damage;b.approachAngle=Math.atan2(-vy,-vx);b.body.setVelocity(vx*stats.bulletSpeed,vy*stats.bulletSpeed);
    b.impactColor=this.hero.projectile===5?effects?.COLORS.red:effects?.COLORS.blue;
   }
   this.nextShot=this.elapsed+stats.cooldown;
@@ -357,16 +359,42 @@ class InvasionScene extends Phaser.Scene{
  }
  hitBullet(bullet,enemy){
   if(this.phase!=="running"||!bullet.active||!enemy.active)return;
+  // The arc faces the arriving projectile, not the movement/aim of the hero.
+  const angle=bullet.approachAngle??Math.atan2(this.player.y-enemy.y,this.player.x-enemy.x);
+  if(enemy.isBoss){
+   enemy.guard=guard.current(enemy.guard,this.elapsed,enemy,this.player);
+   if(guard.blocks(enemy.guard,angle,this.elapsed)){
+    effects?.obstacleImpact(this,bullet);bullet.destroy();
+    this.floatText(enemy.x,enemy.y,"¡Bloqueado!","#8ee8ff");return;
+   }
+  }
   bullet.destroy();enemy.hp-=bullet.damage??1;
-  if(enemy.hp>0){if(this.motionReady)motion.hurt(enemy,this.elapsed);this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");return}
+  if(enemy.hp>0){
+   if(this.motionReady)motion.hurt(enemy,this.elapsed);
+   if(enemy.isBoss){
+    enemy.guard=guard.activate(angle,this.elapsed,this.player);
+    if(this.elapsed-(enemy.lastGuardPhrase??-Infinity)>=5000){
+     enemy.lastGuardPhrase=this.elapsed;this.floatText(enemy.x,enemy.y,"¡Ya vi esta técnica!","#8ee8ff");return;
+    }
+   }
+   this.floatText(enemy.x,enemy.y,String(enemy.hp),"#f6d48e");return;
+  }
   const boss=enemy.isBoss;this.score+=enemy.points;this.removeEnemy(enemy);rememberBest(this.score);
-  if(boss){this.boss=null;this.bossDefeated=true}
+  if(boss){this.boss=null;this.bossDefeated=true;this.shieldArt?.clear()}
   else this.kills=Math.min(PHASES[this.wave-1].quota,this.kills+1);
   syncHud(this);this.checkPhaseClear();
  }
  checkPhaseClear(){
   if(this.phase!=="running"||!this.bossDefeated||this.enemies.countActive(true)>0)return;
+  this.awardPhaseBonus();
   if(this.wave===PHASES.length)this.end(true);else this.completePhase();
+ }
+ awardPhaseBonus(){
+  if(this.phaseBonuses[this.wave-1])return;
+  const bonus=scoring.phaseBonus(this.wave,this.elapsed-this.phaseStartedAt,this.health);
+  this.phaseBonuses[this.wave-1]=bonus;
+  this.speedBonus+=bonus.speed;this.healthBonus+=bonus.health;this.score+=bonus.total;
+  rememberBest(this.score);syncHud(this);
  }
  openSocial(){
   if(this.phase!=="menu")return;
@@ -380,6 +408,10 @@ class InvasionScene extends Phaser.Scene{
  }
  enterPaseo(social,alias){
   this.phase="sanctuary";this.rest={social,offered:social?[]:progression.choices(this.upgrades),chosen:null,healed:false,rerollAttempted:false,clock:this.elapsed,notice:"",near:null};
+  this.shieldArt?.clear();
+  const bonus=social?null:this.phaseBonuses[this.wave-1],bonusLabel=$("phase-bonus");
+  bonusLabel.hidden=!bonus;
+  bonusLabel.textContent=bonus?"Bono de fase: rapidez +"+bonus.speed+" · salud +"+bonus.health+" = +"+bonus.total:"";
   this.enemies.clear(true,true);this.enemyBullets.clear(true,true);this.bullets.clear(true,true);this.hearts.clear(true,true);
   this.obstacles.clear(true,true);this.player.body.reset(400,372);this.player.setAlpha(1);this.resetMotion(this.player,this.hero.frame);
   this.sanctuaryObjects=sanctuary.build(this);
@@ -478,7 +510,7 @@ class InvasionScene extends Phaser.Scene{
   // Guarantee the previous +15 transition recovery even if the fountain was skipped.
   this.healAtFountain();this.closeRoom();
   for(const o of this.sanctuaryObjects)o.destroy();this.sanctuaryObjects=[];this.rest=null;
-  this.wave++;this.kills=0;this.boss=null;this.bossDefeated=false;
+  this.wave++;this.phaseStartedAt=this.elapsed;this.kills=0;this.boss=null;this.bossDefeated=false;
   this.placeObstacles();this.player.body.reset(WIDTH/2,HEIGHT/2);this.resetMotion(this.player,this.hero.frame);this.invulnerableUntil=this.elapsed+1000;
   this.nextEnemy=this.elapsed+950;this.nextHeart=this.elapsed+7000;this.nextShot=this.elapsed;
   this.phase="running";clearTouch();overlay.hidden=true;delete overlay.dataset.mode;$("sanctuary-panel").hidden=true;this.physics.resume();pauseBtn.disabled=false;syncHud(this);
@@ -496,7 +528,7 @@ class InvasionScene extends Phaser.Scene{
    if(e.isBoss){e.setPosition(30,30);e.body.updateFromGameObject()}else e.destroy();
   }
   this.bullets.clear(true,true);this.enemyBullets.clear(true,true);
-  for(const e of this.enemies.getChildren())if(e.active){e.chargeUntil=null;e.burstRemaining=0;e.nextAttack=this.elapsed+2500;e.setTint(e.baseTint??0xffffff)}
+  for(const e of this.enemies.getChildren())if(e.active){e.guard=null;e.chargeUntil=null;e.burstRemaining=0;e.nextAttack=this.elapsed+2500;e.setTint(e.baseTint??0xffffff)}
   this.nextEnemy=this.elapsed+1200;this.lastAd=this.elapsed;
   this.phase="running";clearTouch();this.physics.resume();overlay.hidden=true;pauseBtn.disabled=false;syncHud(this);this.checkPhaseClear();
  }
@@ -512,11 +544,24 @@ class InvasionScene extends Phaser.Scene{
  }
  finalScore(){return {player:this.rankingAlias,character:this.hero.name,score:this.score,level:this.wave}}
  end(victory){
-  if(this.finished)return;this.finished=true;this.phase="ended";presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
-  setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron. Volvé a intentarlo y mejorá tu récord.","Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
+  if(this.finished)return;this.finished=true;this.phase="ended";this.shieldArt?.clear();presence?.setState("menu");this.enemyBullets.clear(true,true);this.physics.pause();this.player.body.setVelocity(0);clearTouch();rememberBest(this.score);syncHud(this);pauseBtn.disabled=true;pauseBtn.textContent="Pausa";
+  const tally=" Combate: "+(this.score-this.speedBonus-this.healthBonus)+" · Rapidez: +"+this.speedBonus+" · Salud: +"+this.healthBonus+".";
+  setOverlay(victory?"MISIÓN CUMPLIDA":"FIN DE LA PARTIDA",victory?"¡Victoria!":"Has caído",(victory?"Derrotaste a los cinco jefes.":"Los guardianes te superaron.")+tally,"Jugar de nuevo","Volver al menú",[["PUNTOS",pad(this.score)],["TIEMPO",formatTime(this.elapsed)],["RÉCORD",pad(best)]]);
   primary.onclick=()=>this.retry();secondary.onclick=()=>this.toMenu();
   if(!victory&&!this.revived&&ad?.available()){reward.hidden=false;reward.textContent=rewardLabel("revivir");reward.onclick=()=>this.tryRevive();ranking?.pendingRevival(this.finalScore())}
   else this.publishFinalScore();
+ }
+ // World-space arc: visible at both camera scales and never a physical obstacle.
+ drawBossShield(){
+  const g=this.shieldArt,e=this.boss;if(!g)return;
+  g.clear();if(!e?.active)return;
+  e.guard=guard.current(e.guard,this.elapsed,e,this.player);
+  if(!e.guard)return;
+  const a=e.guard.angle,r=e.displayWidth/2+9;
+  const alpha=Math.min(1,(e.guard.until-this.elapsed)/180);
+  for(const [width,color,opacity] of [[10,0x1b9ee3,.22],[5,0x62d8ff,.9],[2,0xe0fbff,1]]){
+   g.lineStyle(width,color,opacity*alpha).beginPath().arc(e.x,e.y,r,a-guard.HALF_ANGLE,a+guard.HALF_ANGLE,false).strokePath();
+  }
  }
  // Arrows at the edge of the close-up: enemies, boss, attacks being charged and crystals;
  // during the break, the places to visit.
@@ -580,7 +625,7 @@ class InvasionScene extends Phaser.Scene{
   this.animateWarriors(dx,dy);
   for(const b of this.enemyBullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>5000))b.destroy();
   for(const b of this.bullets.getChildren().slice())if(b.active&&(b.x<-20||b.x>WIDTH+20||b.y<-20||b.y>HEIGHT+20||this.elapsed-b.born>2300))b.destroy();
-  this.drawGuides();syncHud(this);this.checkPhaseClear();
+  this.drawBossShield();this.drawGuides();syncHud(this);this.checkPhaseClear();
  }
 }
 pauseBtn.addEventListener("click",()=>scene?.togglePause());

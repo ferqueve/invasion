@@ -24,8 +24,9 @@ const INVASION_V2_LIST = `
 SELECT player, character, score, level, upper(substr(player_hash,1,12)) AS publicId
 FROM invasion_records ORDER BY score DESC, level DESC, id ASC LIMIT 10`;
 // Highest score reachable at the end of each phase: quota plus the 29 enemies that
-// can still be alive, all of the most valuable type, plus bosses. Keep in step with game.js.
-const INVASION_V2_MAX_SCORE = [450, 1390, 2870, 4480, 6310];
+// can still be alive, all of the most valuable type, plus bosses and up to
+// 300 bonus points per completed phase (2.12). Keep in step with game.js/scoring.js.
+const INVASION_V2_MAX_SCORE = [750, 1990, 3770, 5680, 7810];
 // Generous on purpose: a whole classroom may share one address.
 const INVASION_V2_RATE = {hits: 60, windowMs: 600000};
 async function invasionV2Hash(text) {

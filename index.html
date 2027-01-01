@@ -7,7 +7,7 @@
 <meta name="description" content="Guerreros del Olimpo: Invasión. Elegí tu guerrero y defendé los templos de las cinco oleadas.">
 <title>Guerreros del Olimpo: Invasión</title>
 <link rel="icon" type="image/webp" sizes="256x256" href="img/logo.webp">
-<link rel="stylesheet" href="styles.css?v=2.10.0">
+<link rel="stylesheet" href="styles.css?v=2.12.0">
 <script defer src="vendor/phaser.min.js"></script>
 <script defer src="settings.js?v=2.9.1"></script>
 <script defer src="ads.js?v=2.9.1"></script>
@@ -20,7 +20,9 @@
 <script defer src="room.js?v=2.8.1"></script>
 <script defer src="navigation.js?v=2.11.0"></script>
 <script defer src="camera.js?v=2.10.0"></script>
-<script defer src="game.js?v=2.11.0"></script>
+<script defer src="boss-shield.js?v=2.12.0"></script>
+<script defer src="scoring.js?v=2.12.0"></script>
+<script defer src="game.js?v=2.12.0"></script>
 <script async
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2134972300179609"
     crossorigin="anonymous">
@@ -71,7 +73,7 @@
       </div>
     </div>
     <section id="sanctuary-panel" class="sanctuary-panel" hidden aria-label="Paseo de los Inmortales">
-      <div class="sanctuary-info"><strong id="sanctuary-hint" role="status">Explorá el paseo.</strong><small id="sanctuary-upgrades">Sin bendiciones todavía</small><small id="room-status" class="room-status" role="status">Paseo en modo individual</small></div>
+      <div class="sanctuary-info"><strong id="sanctuary-hint" role="status">Explorá el paseo.</strong><small id="phase-bonus" class="phase-bonus" hidden></small><small id="sanctuary-upgrades">Sin bendiciones todavía</small><small id="room-status" class="room-status" role="status">Paseo en modo individual</small></div>
       <div class="sanctuary-actions"><button id="sanctuary-action" class="button" type="button" disabled>Acercate a un lugar</button><button id="sanctuary-exit" class="button outline" type="button" hidden>Volver al menú</button></div>
     </section>
     <div class="touch" id="touch-controls" aria-label="Controles táctiles">
@@ -94,7 +96,7 @@
     </div>
     <p class="ranking-privacy">Al jugar con un alias, autorizás publicar tu alias, código público, personaje, fase y mejor puntaje. Una identidad aleatoria se guarda en este navegador y se transmite al servidor, que conserva solo su huella. Si borrás los datos del sitio o cambiás de navegador, tendrás una nueva identidad. Usá un seudónimo; no ingreses datos personales. La presencia en línea cuenta sesiones anónimas, incluso si no publicás tu puntaje. En el paseo compartido, tu alias, personaje y posición son visibles temporalmente para los demás visitantes; si no elegís alias, aparecés como Visitante. No se comparte el identificador privado del ranking. Para frenar abusos, al publicar un puntaje el servidor guarda temporalmente una huella de tu dirección IP. <a href="https://guerrerosdelolimpo.com/privacidad.html" data-external>Privacidad del proyecto</a>.</p>
   </section>
-  <div class="tips"><div><strong>Cómo jugar</strong><p>Eliminá la cantidad indicada de enemigos y derrotá al jefe de cada fase. Soldados y élites poseen distinta resistencia. Los cristales verdes recuperan salud.</p></div><div><strong>Tu objetivo</strong><p>Superá las cinco fases. Entre ellas, visitá el Paseo de los Inmortales y elegí una bendición gratuita. Podés revivir una vez por partida. El récord se guarda localmente.</p></div></div>
+  <div class="tips"><div><strong>Cómo jugar</strong><p>Eliminá la cantidad indicada de enemigos y derrotá al jefe de cada fase. Soldados y élites poseen distinta resistencia. Los cristales verdes recuperan salud. Rodeá el escudo azul de los jefes para atacar desde otro ángulo.</p></div><div><strong>Tu objetivo</strong><p>Superá las cinco fases. Entre ellas, visitá el Paseo de los Inmortales y elegí una bendición gratuita. Podés revivir una vez por partida. Ganá bonos por rapidez y salud al completar cada fase. El récord se guarda localmente.</p></div></div>
   <footer><span>Guerreros del Olimpo: Invasión · DisenoIT</span><span id="visits" hidden></span><a data-external href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">Apoyar el proyecto</a></footer>
   <a id="project-link" data-external hidden target="_blank" rel="noopener noreferrer">Continuá tu aventura en Guerreros del Olimpo</a>
 </main>

@@ -1,4 +1,4 @@
-# Guerreros del Olimpo: Invasión — 2.11.0
+# Guerreros del Olimpo: Invasión — 2.12.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
 
@@ -120,6 +120,16 @@ Documentación: https://github.com/GameDistribution/GD-HTML5 y https://gamedistr
 Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser, DOM y SDK, sin red). Validar también con una partida real en el navegador y en móvil. El nivel de dificultad, las animaciones, los mapas adicionales, las traducciones y los anuncios reales quedan pendientes.
 
 
+## Escudo direccional y bonificaciones (2.12)
+
+- Los cinco jefes activan un arco azul de 90° orientado hacia la procedencia del proyectil cada vez que reciben daño sin morir. Dura hasta 1 segundo de tiempo activo. Los impactos dentro del arco no causan daño ni prolongan la protección; fuera del arco sí causan daño (y reorientan el escudo). Al desplazarse al menos 12 unidades y salir del sector protegido, el escudo cae anticipadamente. Moverse sobre la misma línea no basta. La protección afecta a proyectiles individuales, incluido el doble disparo. No altera la capacidad de los jefes de atravesar obstáculos.
+- Mensajes: «¡Ya vi esta técnica!» (máximo una vez cada cinco segundos por jefe) y «¡Bloqueado!». La protección se limpia al revivir, morir el jefe o terminar el combate. La pausa congela su temporizador.
+- Al completar cada fase (jefe y enemigos restantes eliminados) se suman hasta 200 puntos de rapidez y 100 de salud restante. Cada fase entrega su bonus una sola vez; la derrota en una fase inconclusa no lo concede. Se muestran los puntos al entrar al paseo y el total desglosado al terminar. La salud se toma antes de curaciones del paseo.
+- La rapidez se calcula sobre el tiempo activo de esa fase: 200 puntos hasta el tiempo objetivo, descenso lineal hasta cero al duplicar ese tiempo. Objetivos, en segundos: 35, 50, 65, 80 y 100. El reloj de combate excluye las pausas, anuncios y el paseo; revivir no reinicia la fase.
+- Máximo acumulado de bonificaciones: 1.500 puntos. Los nuevos techos de ranking son 750, 1.990, 3.770, 5.680 y 7.810. Mantener la misma tabla y el endpoint v2 conserva los récords previos, aunque las marcas antiguas no son directamente comparables con las nuevas. No hay reinicio de temporada en esta versión.
+- **Despliegue:** antes de publicar el frontend, actualizar `INVASION_V2_MAX_SCORE` en el Worker `olimpo-api` (o sustituir exactamente su bloque `cloudflare/ranking-v2.js`). No ejecutar migraciones ni cambiar `olimpo-paseo`, los bindings, el CNAME o las otras rutas. Si la tabla de límites de 2.9 no se creó anteriormente, completar primero esa instalación. La API sigue validando máximos, no verifica el desarrollo real de la partida.
+- Pruebas: `node tests/boss-shield.cjs`, `node tests/scoring.cjs`, `node tests/smoke.cjs`, `node tests/ranking-v2-worker.cjs`. Ajustar los tiempos objetivo tras partidas reales en PC y móvil.
+
 ## Balance y navegación (2.11)
 
 - Aster: 500 ms entre disparos; Nerea: 350 ms. La bendición de cadencia conserva sus rangos (−12% por rango). Los mismos valores rigen en PC y móvil.
@@ -127,7 +137,6 @@ Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser,
 - El campo de navegación nace en celdas libres con aproximación despejada al jugador, incluyendo cuando está cerca de un obstáculo. Los jefes conservan su capacidad de atravesar obstáculos y sus puntos de vida actuales.
 - Pruebas ampliadas: `node tests/navigation.cjs` y `node tests/smoke.cjs`. Validar la dificultad con partidas reales en ambos modos.
 - Los puntajes por enemigo y los máximos por fase del Worker no cambian. No hay migración ni redeploy de Cloudflare para esta versión si los límites 2.9 ya están desplegados.
-- Pendiente de diseño para una próxima versión: bonus por rapidez y salud al vencer una fase; usar solo el tiempo activo de combate y la salud al terminar la fase antes de curaciones del paseo. Definir topes y ajustar juntos el frontend, las pruebas y los límites de puntaje del Worker antes de publicar. Considerar comparabilidad con récords históricos.
 
 ## Cámara en teléfonos (2.10)
 
@@ -139,7 +148,7 @@ Pruebas automatizadas de lógica: `node tests/smoke.cjs` (simulación de Phaser,
 
 - `navigation.js`: los soldados rodean los obstáculos para llegar al jugador y el disparo automático prioriza a los enemigos a la vista. Prueba: `node tests/navigation.cjs`.
 - Durante la partida solo queda la arena, ajustada al alto de la ventana. En teléfonos apaisados el joystick pasa a la izquierda.
-- El Worker rechaza puntajes superiores al máximo alcanzable en cada fase (450, 1.390, 2.870, 4.480 y 6.310). Si se cambian cuotas, puntos o jefes en game.js, actualizar `INVASION_V2_MAX_SCORE`.
+- Originalmente, el Worker rechazaba puntajes superiores a 450, 1.390, 2.870, 4.480 y 6.310; consultar los nuevos techos en la sección 2.12. Si se cambian cuotas, puntos o jefes en game.js, actualizar `INVASION_V2_MAX_SCORE`.
 - Hasta 60 envíos cada 10 minutos por dirección IP. Se guarda solo una huella SHA-256 de la IP y el período; las filas vencidas se eliminan con el siguiente envío. Mencionarlo en el aviso de privacidad.
 - Orden de publicación: ejecutar `cloudflare/03_limites.sql` en olimpo-db, reemplazar el bloque de ranking-v2.js en `olimpo-api` y subir el frontend. Estos límites frenan abusos simples; no impiden que un cliente modificado envíe un puntaje verosímil.
 
