@@ -8,7 +8,7 @@ class Socket {
  message(p){this.onmessage?.({data:JSON.stringify(p)})}
  close(){this.readyState=3;this.onclose?.()}
 }
-const me=randomUUID(),other=randomUUID(),peer={id:other,alias:"Fernando",hero:"Nerea",x:300,y:200,moving:false,left:false};
+const me=randomUUID(),other=randomUUID(),peer={id:other,alias:"Fernando",hero:"Selene",x:300,y:200,moving:false,left:false};
 const events=[],c=new Connection({url:"wss://example.test/room",alias:"Fernando",hero:"Aster",WebSocketClass:Socket,now:()=>time,onStatus:(t,n)=>events.push([t,n]),onPeer:p=>events.push(p),onLeave:id=>events.push(id),onClear:()=>events.push("clear")});
 const position={x:400,y:372,moving:false,left:false};
 assert.equal(safeAlias("<script>"),"Visitante");

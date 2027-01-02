@@ -149,7 +149,7 @@ function readPending() {
     try {
         const p = JSON.parse(localStorage.getItem(PENDING_KEY));
         return p && validAlias(p.player) && UUID.test(p.playerId) &&
-            ["Aster", "Nerea"].includes(p.character) &&
+            ["Aster", "Nerea","Talos","Selene","Orion"].includes(p.character) &&
             Number.isInteger(p.score) && p.score >= 0 &&
             Number.isInteger(p.level) && p.level >= 1 && p.level <= 5 ? p : null;
     } catch { return null; }

@@ -60,7 +60,7 @@ export class PaseoRoom extends DurableObject {
   let p;try{p=JSON.parse(message)}catch{this.remove(ws,1008,"Invalid JSON");return}
   if(!p||typeof p!=="object"){this.remove(ws,1008,"Invalid message");return}
   if(!s.joined){
-   if(p.type!=="join"||!["Aster","Nerea"].includes(p.hero)||!validPosition(p)){this.remove(ws,1008,"Join required");return}
+   if(p.type!=="join"||!["Aster","Nerea","Talos","Selene","Orion"].includes(p.hero)||!validPosition(p)){this.remove(ws,1008,"Join required");return}
    const raw=typeof p.alias==="string"?p.alias.trim():"";
    const alias=ALIAS.test(raw)?raw:"Visitante";
    const next={...s,joined:true,alias,hero:p.hero,x:clamp(p.x,0,800),y:clamp(p.y,0,600),moving:false,left:p.left,lastSeen:now,lastMove:now};

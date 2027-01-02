@@ -179,3 +179,20 @@ body:not(.playing) .stage{max-height:none}
 #missions-status,#missions-reset{font-size:13px;color:#d2c4b3;margin:10px 0}#missions-reset{color:#e7c776}
 #missions-list{display:grid;gap:9px}.mission-card{background:#30272b;border:1px solid #665743;border-radius:12px;padding:12px}.mission-card strong{color:#f4d592;font:700 19px Georgia,serif}.mission-card p{font-size:13px;margin:4px 0 9px}.mission-card progress{width:100%;height:10px;accent-color:#d8b66b}.mission-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.mission-foot small{font-weight:700;color:#e7c776}.mission-foot .button{font-size:13px;padding:7px 12px}
 @media(max-width:600px){#missions-dialog{padding:12px}.missions-header h2{font-size:28px}.mission-card{padding:10px}.career-heading{align-items:flex-start}.career-actions{flex-direction:column}.career-actions .button{font-size:11px;padding:7px 9px}}
+
+/* Expanded roster. Locked cards remain readable, with their mission requirement. */
+.hero-selector{max-width:660px;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.hero-selector .hero-choice{min-width:0;padding:7px 4px;gap:4px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.hero-selector .hero-art{width:min(80px,100%);flex-shrink:0}
+.hero-art.talos,.hero-art.selene,.hero-art.orion{background-image:url('img/warriors-new.webp?v=2.16.0');background-size:300% 100%}
+.hero-art.talos{background-position:0 0}.hero-art.selene{background-position:50% 0}.hero-art.orion{background-position:100% 0}
+.hero-choice.locked{opacity:1;cursor:not-allowed;border-style:dashed;background:#1b171ae0}
+.hero-choice.locked .hero-art{filter:grayscale(.62) brightness(.78)}
+.hero-choice .hero-lock{font-size:10px;line-height:1.2;color:#f0c784;margin-top:3px;overflow-wrap:anywhere}
+.hero-choice:not(.locked) .hero-lock{color:#a8d491}
+@media(max-width:600px){.hero-selector{max-width:340px;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:225px;overflow:auto}.hero-selector .hero-choice{flex-direction:row;text-align:left;padding:4px;gap:4px}.hero-selector .hero-art{width:57px}.hero-choice .hero-lock{font-size:9px}}
+@media(orientation:landscape) and (max-height:500px){.hero-selector{grid-template-columns:repeat(5,minmax(0,1fr));max-width:610px;max-height:150px}.hero-selector .hero-choice{flex-direction:column;text-align:center}.hero-selector .hero-art{width:47px}}
+
+.hero-selector:not(:has([data-hero="talos"]:not([hidden]))){grid-template-columns:repeat(2,minmax(0,1fr));max-width:450px}
+.hero-art.aster,.hero-art.nerea{background-image:url('img/warriors-poses.webp?v=2.16.0');background-size:1200% 700%}
+.hero-art.aster{background-position:0 0}.hero-art.nerea{background-position:0 33.333333%}

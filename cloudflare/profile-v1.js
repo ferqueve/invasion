@@ -5,7 +5,7 @@ const INVASION_PROFILE_CAPS=[37,78,122,169,220]; // sum of phase quotas + 29 rem
 const INVASION_PROFILE_ZERO=Object.freeze({xp:0,runs:0,victories:0,phases:0,soldiers:0,bronze:0,silver:0,bosses:0,bestScore:0});
 const invasionProfileInt=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 function invasionProfileValidate(r){
- if(!r||typeof r.runId!=="string"||!INVASION_V2_UUID.test(r.runId)||!["Aster","Nerea"].includes(r.character)||
+ if(!r||typeof r.runId!=="string"||!INVASION_V2_UUID.test(r.runId)||!INVASION_HERO_NAMES.includes(r.character)||
   !invasionProfileInt(r.phase,1,5)||!invasionProfileInt(r.score,0,INVASION_V2_MAX_SCORE[r.phase-1])||
   !invasionProfileInt(r.phases,r.phase-1,r.phase)||!invasionProfileInt(r.bosses,r.phases,r.phase)||
   !["victory","defeat"].includes(r.outcome)||typeof r.revived!=="boolean"||!invasionProfileInt(r.health,0,100))return false;
@@ -40,14 +40,15 @@ async function handleInvasionProfileV1(request,env){
   let earned=null;
   if(data.action==="submit"){
    const r=data.run,runHash=await invasionV2Hash(r.runId.toLowerCase()),xp=invasionProfileXP(r);
+   if(!await invasionHeroAllowed(env,hash,r.character))return json({success:false,error:"Warrior locked"},403);
    await env.DB.prepare(`INSERT INTO invasion_profile_runs
-   (player_hash,run_hash,character,score,phase,phases,soldiers,bronze,silver,bosses,victory,revived,health,xp)
-   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(player_hash,run_hash) DO NOTHING`)
-   .bind(hash,runHash,r.character,r.score,r.phase,r.phases,r.soldiers,r.bronze,r.silver,r.bosses,Number(r.outcome==="victory"),Number(r.revived),r.health,xp).run();
+   (player_hash,run_hash,character,score,phase,phases,soldiers,bronze,silver,bosses,victory,revived,health,xp,hero_name)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(player_hash,run_hash) DO NOTHING`)
+   .bind(hash,runHash,r.character==="Nerea"?"Nerea":"Aster",r.score,r.phase,r.phases,r.soldiers,r.bronze,r.silver,r.bosses,Number(r.outcome==="victory"),Number(r.revived),r.health,xp,r.character).run();
    const stored=await env.DB.prepare("SELECT xp FROM invasion_profile_runs WHERE player_hash=? AND run_hash=?").bind(hash,runHash).first();
    earned=stored.xp;
   }
   const row=await env.DB.prepare("SELECT xp,runs,victories,phases,soldiers,bronze,silver,bosses,best_score AS bestScore FROM invasion_profiles WHERE player_hash=?").bind(hash).first();
-  return json({success:true,profile:row||INVASION_PROFILE_ZERO,earned});
+  return json({success:true,profile:row||INVASION_PROFILE_ZERO,earned,unlocked:await invasionUnlockedHeroes(env,hash)});
  }catch{console.error("Invasion profile database error");return json({success:false,error:"Profile unavailable"},503)}
 }

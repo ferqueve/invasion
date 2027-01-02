@@ -16,7 +16,7 @@ function render(){
  reset.textContent=tab==="daily"?"Renovación: "+new Date(board.resetAt).toLocaleString("es-UY",{dateStyle:"short",timeStyle:"short"})+" (hora local) · "+done+"/"+group.length+" reclamadas":"Misiones permanentes · "+done+"/"+group.length+" reclamadas";
  for(const m of group){
   const item=document.createElement("article"),name=document.createElement("strong"),desc=document.createElement("p"),progress=document.createElement("progress"),foot=document.createElement("div"),count=document.createElement("small"),btn=document.createElement("button");
-  item.className="mission-card";name.textContent=m.title;desc.textContent=m.description;
+  item.className="mission-card";name.textContent=m.title;desc.textContent=m.description+(m.unlock?" · Desbloquea a "+m.unlock+".":"");
   progress.max=m.target;progress.value=m.progress;progress.setAttribute("aria-label",m.title);
   foot.className="mission-foot";count.textContent=m.progress+" / "+m.target+" · +"+m.xp+" XP";
   btn.type="button";btn.className="button "+(m.claimed||!m.complete?"outline":"");btn.disabled=busy||m.claimed||!m.complete;btn.textContent=m.claimed?"Recompensa recibida":m.complete?"Reclamar":"En progreso";btn.onclick=()=>void claim(m);
@@ -43,6 +43,7 @@ async function run(action,m){
   const data=await request({action,playerId:id,...(m?{missionId:m.id,period:m.period}:{})});
   // Even if the modal closed while a claim was pending, the profile can update.
   root.InvasionProfile?.applyMissionProfile?.(id,data.profile);
+  root.InvasionHeroes?.apply(id,data.unlocked);
   if(g!==generation)return;
   board=data;
   say(action==="claim"?"Recompensa registrada en tu trayectoria.":"El Oráculo tiene nuevos desafíos para vos. El progreso se registra al terminar una partida.");

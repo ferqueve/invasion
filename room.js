@@ -5,7 +5,8 @@ const settings=root.INVASION_SETTINGS||{};
 const DEFAULT_ENDPOINT="wss://olimpo-paseo.ferqueve.workers.dev/room";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALIAS=/^[\p{L}\p{N}_ -]{2,24}$/u;
-const VALID_HEROES=["Aster","Nerea"];
+const VALID_HEROES=["Aster","Nerea","Talos","Selene","Orion"];
+const HERO_FRAMES={Aster:0,Nerea:5,Talos:6,Selene:7,Orion:8};
 const RATE=160, HEARTBEAT=15000, MAX_PEERS=11;
 const safeAlias=a=>typeof a==="string"&&ALIAS.test(a.trim())?a.trim():"Visitante";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,Math.round(n)));
@@ -77,8 +78,8 @@ function mount(scene,alias,hero){
  const upsert=p=>{
   let v=visuals.get(p.id);
   if(!v){
-   const frame=p.hero==="Nerea"?5:0;
-   const sprite=scene.add.sprite(p.x,p.y,scene.warriorTexture(),scene.warriorFrame(frame)).setDisplaySize(56,56).setDepth(2.9).setAlpha(.83);
+   const frame=HERO_FRAMES[p.hero];
+   const sprite=scene.add.sprite(p.x,p.y,scene.warriorTexture(frame),scene.warriorFrame(frame)).setDisplaySize(56,56).setDepth(2.9).setAlpha(.83);
    scene.resetMotion(sprite,frame);
    const name=scene.add.text(p.x,p.y-34,p.alias+" #"+p.id.slice(0,4).toUpperCase(),{fontFamily:"Arial, sans-serif",fontSize:"12px",color:"#fff6cf",stroke:"#14251e",strokeThickness:3}).setOrigin(.5).setDepth(5);
    v={sprite,label:name,target:p,clock:scene.rest?.clock||0};visuals.set(p.id,v);

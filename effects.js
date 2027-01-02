@@ -55,6 +55,15 @@ function eliminate(scene,enemy){
   try{
    ghost.setDepth(enemy.depth??2).setDisplaySize(enemy.displayWidth,enemy.displayHeight)
     .setFlipX(enemy.flipX).setAlpha(.9).setTint(enemy.tintTopLeft??enemy.baseTint??0xffffff);
+   if(enemy.isBoss&&enemy.motion?.id===4&&enemy.texture.has?.("4-defeat-0")){
+    ghost.setFrame("4-defeat-0",false,false);
+    const clock={p:0};
+    scene.tweens.add({targets:clock,p:1,duration:550,ease:"Linear",onUpdate:()=>{
+     ghost.setFrame("4-defeat-"+Math.min(5,Math.floor(clock.p*6)),false,false);
+     ghost.setAlpha(.9*Math.min(1,(1-clock.p)*4));
+    },onComplete:()=>ghost.destroy()});
+    return ghost;
+   }
    const sign=enemy.flipX?1:-1;
    scene.tweens.add({targets:ghost,y:enemy.y+9,angle:(enemy.angle||0)+sign*24,
     scaleX:ghost.scaleX*.76,scaleY:ghost.scaleY*.62,alpha:0,

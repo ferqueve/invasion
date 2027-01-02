@@ -7,21 +7,39 @@
 const INVASION_V2_ORIGIN = "https://invasion.guerrerosdelolimpo.com";
 const INVASION_V2_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const INVASION_V2_ALIASES = /^[\p{L}\p{N}_ -]{2,24}$/u;
+// Permanent rewards: only the private identity that claimed a heroic mission
+// may submit a score/run with its associated warrior.
+const INVASION_HERO_UNLOCKS=Object.freeze({Talos:"heroic-no-revive",Selene:"heroic-silver",Orion:"heroic-health"});
+const INVASION_HERO_NAMES=Object.freeze(["Aster","Nerea",...Object.keys(INVASION_HERO_UNLOCKS)]);
+async function invasionHeroAllowed(env,hash,hero){
+ if(hero==="Aster"||hero==="Nerea")return true;
+ const mission=INVASION_HERO_UNLOCKS[hero];
+ if(!Object.hasOwn(INVASION_HERO_UNLOCKS,hero))return false;
+ return Boolean(await env.DB.prepare("SELECT 1 AS allowed FROM invasion_mission_claims WHERE player_hash=? AND mission_id=? AND period='heroic'").bind(hash,mission).first());
+}
+async function invasionUnlockedHeroes(env,hash){
+ const {results}=await env.DB.prepare("SELECT mission_id FROM invasion_mission_claims WHERE player_hash=? AND period='heroic'").bind(hash).all();
+ const claimed=new Set(results.map(r=>r.mission_id));
+ return INVASION_HERO_NAMES.filter(h=>h==="Aster"||h==="Nerea"||claimed.has(INVASION_HERO_UNLOCKS[h]));
+}
 const INVASION_V2_UPSERT = `
-INSERT INTO invasion_records (player_hash, player, character, score, level)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO invasion_records (player_hash, player, character, score, level, hero_name)
+VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT(player_hash) DO UPDATE SET
  player = excluded.player,
  character = CASE WHEN excluded.score > invasion_records.score
       OR (excluded.score = invasion_records.score AND excluded.level > invasion_records.level)
       THEN excluded.character ELSE invasion_records.character END,
+ hero_name = CASE WHEN excluded.score > invasion_records.score
+      OR (excluded.score = invasion_records.score AND excluded.level > invasion_records.level)
+      THEN excluded.hero_name ELSE invasion_records.hero_name END,
  level = CASE WHEN excluded.score > invasion_records.score
       OR (excluded.score = invasion_records.score AND excluded.level > invasion_records.level)
       THEN excluded.level ELSE invasion_records.level END,
  score = MAX(invasion_records.score, excluded.score),
  updated_at = CURRENT_TIMESTAMP`;
 const INVASION_V2_LIST = `
-SELECT player, character, score, level, upper(substr(player_hash,1,12)) AS publicId
+SELECT player, COALESCE(hero_name,character) AS character, score, level, upper(substr(player_hash,1,12)) AS publicId
 FROM invasion_records ORDER BY score DESC, level DESC, id ASC LIMIT 10`;
 // Highest score reachable at the end of each phase: quota plus the 29 enemies that
 // can still be alive, all of the most valuable type, plus bosses and up to
@@ -90,14 +108,16 @@ async function handleInvasionRankingV2(request, env) {
   const player=typeof data?.player==="string"?data.player.trim():"";
   const playerId=data?.playerId, character=data?.character,score=data?.score,level=data?.level;
   if(typeof playerId!=="string"||!INVASION_V2_UUID.test(playerId)||
-     !INVASION_V2_ALIASES.test(player)||!["Aster","Nerea"].includes(character)||
+     !INVASION_V2_ALIASES.test(player)||!INVASION_HERO_NAMES.includes(character)||
      !Number.isInteger(level)||level<1||level>5||
      !Number.isInteger(score)||score<0||score>INVASION_V2_MAX_SCORE[level-1])
    return json({success:false,error:"Invalid player or score"},400);
   // The random UUID is a private browser credential, never returned by GET.
   // Only its fixed-length SHA-256 digest is stored. The public tag is a prefix.
   const hash=await invasionV2Hash(playerId.toLowerCase());
-  await env.DB.prepare(INVASION_V2_UPSERT).bind(hash,player,character,score,level).run();
+  if(!await invasionHeroAllowed(env,hash,character))return json({success:false,error:"Warrior locked"},403);
+  const legacy=character==="Nerea"?"Nerea":"Aster";
+  await env.DB.prepare(INVASION_V2_UPSERT).bind(hash,player,legacy,score,level,character).run();
   return json({success:true,publicId:hash.slice(0,12).toUpperCase()});
  }catch(error){
   // Never log request bodies or identifiers.

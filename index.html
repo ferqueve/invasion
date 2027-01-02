@@ -7,26 +7,27 @@
 <meta name="description" content="Guerreros del Olimpo: Invasión. Elegí tu guerrero y defendé los templos de las cinco oleadas.">
 <title>Guerreros del Olimpo: Invasión</title>
 <link rel="icon" type="image/webp" sizes="256x256" href="img/logo.webp">
-<link rel="stylesheet" href="styles.css?v=2.15.0">
+<link rel="stylesheet" href="styles.css?v=2.16.0">
 <script defer src="vendor/phaser.min.js"></script>
 <script defer src="settings.js?v=2.9.1"></script>
 <script defer src="ads.js?v=2.9.1"></script>
-<script defer src="ranking.js?v=2.15.0"></script>
+<script defer src="ranking.js?v=2.16.0"></script>
 <script defer src="presence.js?v=2.4.0"></script>
-<script defer src="motion.js?v=2.5.0"></script>
-<script defer src="effects.js?v=2.5.1"></script>
-<script defer src="progression.js?v=2.6.0"></script>
+<script defer src="motion.js?v=2.16.0"></script>
+<script defer src="effects.js?v=2.16.0"></script>
+<script defer src="progression.js?v=2.16.0"></script>
 <script defer src="sanctuary.js?v=2.13.0"></script>
-<script defer src="room.js?v=2.8.1"></script>
+<script defer src="room.js?v=2.16.0"></script>
 <script defer src="navigation.js?v=2.11.0"></script>
 <script defer src="camera.js?v=2.10.0"></script>
 <script defer src="boss-shield.js?v=2.12.0"></script>
 <script defer src="scoring.js?v=2.12.0"></script>
 <script defer src="dialogue.js?v=2.13.0"></script>
 <script defer src="transition.js?v=2.13.0"></script>
-<script defer src="profile.js?v=2.15.0"></script>
-<script defer src="missions.js?v=2.15.0"></script>
-<script defer src="game.js?v=2.15.0"></script>
+<script defer src="heroes.js?v=2.16.0"></script>
+<script defer src="profile.js?v=2.16.0"></script>
+<script defer src="missions.js?v=2.16.0"></script>
+<script defer src="game.js?v=2.16.0"></script>
 <script async
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2134972300179609"
     crossorigin="anonymous">
@@ -85,6 +86,9 @@
         <div class="overlay-panel"><div class="eyebrow" id="overlay-kicker">MISIÓN 01</div><h2 id="overlay-title">Invasión</h2><p id="overlay-description">Cargando el juego…</p><div id="hero-selector" class="hero-selector" hidden aria-label="Elegí tu guerrero">
           <button type="button" class="hero-choice selected" data-hero="aster" aria-pressed="true"><span class="hero-art aster" aria-hidden="true"></span><span><strong>Aster</strong><small>Velocidad</small></span></button>
           <button type="button" class="hero-choice" data-hero="nerea" aria-pressed="false"><span class="hero-art nerea" aria-hidden="true"></span><span><strong>Nerea</strong><small>Cadencia de ataque</small></span></button>
+          <button type="button" class="hero-choice locked" data-hero="talos" aria-pressed="false" disabled hidden><span class="hero-art talos" aria-hidden="true"></span><span><strong>Talos</strong><small>Resistencia</small><small class="hero-lock">Misión: Voluntad inquebrantable</small></span></button>
+          <button type="button" class="hero-choice locked" data-hero="selene" aria-pressed="false" disabled hidden><span class="hero-art selene" aria-hidden="true"></span><span><strong>Selene</strong><small>Alcance</small><small class="hero-lock">Misión: Azote de la plata</small></span></button>
+          <button type="button" class="hero-choice locked" data-hero="orion" aria-pressed="false" disabled hidden><span class="hero-art orion" aria-hidden="true"></span><span><strong>Orion</strong><small>Potencia</small><small class="hero-lock">Misión: Guerrero intocable</small></span></button>
         </div><div class="result-grid" id="results" hidden></div><div id="upgrade-options" class="upgrade-options" hidden aria-label="Bendiciones disponibles"></div><button id="primary" class="button play" type="button" disabled>Preparando…</button><button id="reward" class="button reward" type="button" hidden>Ver anuncio y revivir</button><button id="secondary" class="button outline" type="button" hidden>Volver al inicio</button><p id="career-result" class="career-result" role="status" hidden></p><p id="ranking-submit-status" class="ranking-status" role="status" aria-live="polite" hidden></p></div>
       </div>
       <div id="scene-transition" class="scene-transition" role="status" aria-live="polite" hidden>

@@ -2,7 +2,7 @@
 // A game-time clock selects the frames, so pause/ads never advance animation.
 (function(root){
 "use strict";
-const CELL=160, COLS=12, KEY="warriors-motion-v1";
+const CELL=128, COLS=16, KEY="warriors-motion-v2";
 const STATES={
  idle:{count:4,fps:4,duration:0},
  walk:{count:6,fps:10,duration:0},
@@ -10,7 +10,12 @@ const STATES={
  hurt:{count:3,fps:20,duration:150},
  charge:{count:4,fps:8,duration:0}
 };
-const NAMES=Object.keys(STATES);
+const BOSS_STATES={...STATES,walk:{count:8,fps:9,duration:0},attack:{count:6,fps:20,duration:300},guard:{count:4,fps:12,duration:340},defeat:{count:6,fps:11,duration:550}};
+const statesFor=id=>id===4?BOSS_STATES:STATES;
+function sourceSlot(id,state,i){
+ if(id===4){let n=48;for(const [key,spec] of Object.entries(BOSS_STATES)){if(key===state)break;n+=spec.count}return n+i}
+ return state==="walk"?(id<4?id:id-1)*6+i:null;
+}
 const frame=(id,state,i)=>id+"-"+state+"-"+i;
 const poses={
  idle:[0,1,0,-1].map(v=>({breath:v*2.3})),
@@ -44,17 +49,27 @@ function install(scene){
  if(scene.textures.exists(KEY))return true;
  let tex;
  try{
-  const original=scene.textures.get("warriors"),source=original.getSourceImage();
-  const total=6*NAMES.reduce((sum,s)=>sum+STATES[s].count,0);
+  const original=scene.textures.get("warriors");
+  const authored=scene.textures.exists("warriors-poses")?scene.textures.get("warriors-poses").getSourceImage():null;
+  const newSheet=scene.textures.exists("warriors-new")?scene.textures.get("warriors-new"):original;
+  const total=Array.from({length:9},(_,id)=>Object.values(statesFor(id)).reduce((n,s)=>n+s.count,0)).reduce((a,b)=>a+b,0);
   tex=scene.textures.createCanvas(KEY,COLS*CELL,Math.ceil(total/COLS)*CELL);
   if(!tex)return false;
   const ctx=tex.context;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   let slot=0;
-  for(let id=0;id<6;id++){
-   const f=original.get(id);
-   for(const state of NAMES)for(let i=0;i<STATES[state].count;i++){
+  for(let id=0;id<9;id++){
+   const base=id>=6?newSheet:original, baseSlot=sourceSlot(id,"walk",0);
+   const f=authored?{cutX:baseSlot%12*160,cutY:Math.floor(baseSlot/12)*160,cutWidth:160,cutHeight:160}:base.get(id>=6?id-6:id);
+   const source=authored||base.getSourceImage();
+   for(const [state,spec] of Object.entries(statesFor(id)))for(let i=0;i<spec.count;i++){
     const x=(slot%COLS)*CELL,y=Math.floor(slot/COLS)*CELL;slot++;
-    drawPose(ctx,source,f,x,y,poses[state][i]);
+    const index=sourceSlot(id,state,i);
+    if(authored&&index!==null)ctx.drawImage(authored,index%12*160,Math.floor(index/12)*160,160,160,x,y,CELL,CELL);
+    else {
+     const variants=poses[state]||poses.hurt;
+     // Authored walk and procedural idle/attack share the same character art.
+     drawPose(ctx,source,f,x,y,variants[i%variants.length]);
+    }
     tex.add(frame(id,state,i),0,x,y,CELL,CELL);
    }
   }
@@ -66,13 +81,13 @@ function install(scene){
  }
 }
 function reset(sprite,id,now=0){
- sprite.motion={id,state:"idle",started:now,attackUntil:0,hurtUntil:0};
+ sprite.motion={id,state:"idle",started:now,attackUntil:0,hurtUntil:0,guardUntil:0};
  sprite.setFlipX(false);sprite.setFrame(frame(id,"idle",0),false,false);
 }
 function attack(sprite,now,dx){
  if(!sprite.motion)return;
  if(Math.abs(dx)>.08)sprite.setFlipX(dx<0);
- sprite.motion.attackUntil=now+STATES.attack.duration;
+ sprite.motion.attackUntil=now+statesFor(sprite.motion.id).attack.duration;
  sprite.motion.state="attack";sprite.motion.started=now;
 }
 function hurt(sprite,now){
@@ -80,17 +95,22 @@ function hurt(sprite,now){
  sprite.motion.hurtUntil=now+STATES.hurt.duration;
  sprite.motion.state="hurt";sprite.motion.started=now;
 }
+function guard(sprite,now,dx=0){
+ if(sprite.motion?.id!==4)return;
+ if(Math.abs(dx)>.08)sprite.setFlipX(dx<0);
+ sprite.motion.guardUntil=now+statesFor(4).guard.duration+statesFor(4).hurt.duration;
+}
 function tick(sprite,now,moving,dx=0,charging=false){
  const m=sprite.motion;if(!m)return;
- const state=now<m.hurtUntil?"hurt":now<m.attackUntil?"attack":charging?"charge":moving?"walk":"idle";
+ const state=now<m.hurtUntil?"hurt":now<m.attackUntil?"attack":charging?"charge":now<m.guardUntil?"guard":moving?"walk":"idle";
  if(state!==m.state){m.state=state;m.started=now}
- if(state!=="attack"&&state!=="hurt"&&Math.abs(dx)>.08)sprite.setFlipX(dx<0);
- const spec=STATES[state],step=Math.floor(Math.max(0,now-m.started)*spec.fps/1000);
+ if(state!=="attack"&&state!=="hurt"&&state!=="guard"&&Math.abs(dx)>.08)sprite.setFlipX(dx<0);
+ const spec=statesFor(m.id)[state],step=Math.floor(Math.max(0,now-m.started)*spec.fps/1000);
  const i=spec.duration?Math.min(step,spec.count-1):step%spec.count;
  const name=frame(m.id,state,i);
  if(sprite.frame.name!==name)sprite.setFrame(name,false,false);
 }
-const api={KEY,CELL,STATES,frame,install,reset,attack,hurt,tick};
+const api={KEY,CELL,STATES,BOSS_STATES,statesFor,sourceSlot,frame,install,reset,attack,hurt,guard,tick};
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.InvasionMotion=api;
 })(typeof window!=="undefined"?window:globalThis);

@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const {DatabaseSync}=require("node:sqlite"),{webcrypto}=require("node:crypto");
 const root=path.join(__dirname,".."),db=new DatabaseSync(":memory:"),read=f=>fs.readFileSync(path.join(root,f),"utf8");
-for(const f of ["01_schema.sql","03_limites.sql","04_perfiles.sql","05_misiones.sql","05_misiones.sql"])db.exec(read("cloudflare/"+f));
+for(const f of ["01_schema.sql","03_limites.sql","04_perfiles.sql","05_misiones.sql","05_misiones.sql","06_guerreros.sql"])db.exec(read("cloudflare/"+f));
 const DB={prepare(sql){const s=db.prepare(sql);return {bind(...args){return {run:async()=>s.run(...args),first:async()=>s.get(...args)||null,all:async()=>({results:s.all(...args)})}}}}};
 let now=Date.UTC(2027,0,2,12);
 class Clock extends Date{static now(){return now}}
@@ -39,5 +39,12 @@ const win={runId:webcrypto.randomUUID(),character:"Aster",phase:5,phases:5,score
  // Old runs and claims remain intact; the same run cannot be replayed for new XP.
  await call("profileHandler",{action:"submit",playerId:a,run:win});
  assert.equal((await get(a)).profile.xp,s.profile.xp);assert.equal(db.prepare("SELECT count(*) n FROM invasion_records").get().n,0);
+ const unlock=(await get(a)).heroic.find(m=>m.id==="heroic-no-revive");
+ assert.equal(unlock.unlock,"Talos");
+ assert.equal((await claim(a,unlock)).status,200);
+ assert.ok((await get(a)).unlocked.includes("Talos"));
+ assert.equal((await call("profileHandler",{action:"submit",playerId:a,run:{...win,runId:webcrypto.randomUUID(),character:"Talos"}})).status,200);
+ assert.equal((await get(a)).heroic.find(m=>m.id==="heroic-aster").progress,1);
+ assert.ok(!(await get(b)).unlocked.includes("Talos"));
  console.log("PASS: daily UTC rotation, retroactive heroic progress, private identity, atomic claims, server XP, repeat claims, expiration, existing profile intact");
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -38,8 +38,8 @@ async function invasionMissionState(env,hash,catalog){
  FROM invasion_profile_runs WHERE player_hash=? AND created_at>=? AND created_at<?`)
  .bind(hash,day+" 00:00:00",resetAt.slice(0,10)+" 00:00:00").first();
  const h=await env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN revived=0 THEN 1 ELSE 0 END),0) noRevive,
- COALESCE(SUM(CASE WHEN character='Aster' THEN 1 ELSE 0 END),0) asterWins,
- COALESCE(SUM(CASE WHEN character='Nerea' THEN 1 ELSE 0 END),0) nereaWins,
+ COALESCE(SUM(CASE WHEN COALESCE(hero_name,character)='Aster' THEN 1 ELSE 0 END),0) asterWins,
+ COALESCE(SUM(CASE WHEN COALESCE(hero_name,character)='Nerea' THEN 1 ELSE 0 END),0) nereaWins,
  COALESCE(SUM(CASE WHEN health>=80 THEN 1 ELSE 0 END),0) healthyWins
  FROM invasion_profile_runs WHERE player_hash=? AND victory=1`).bind(hash).first();
  const profile=await env.DB.prepare("SELECT xp,runs,victories,phases,soldiers,bronze,silver,bosses,best_score AS bestScore FROM invasion_profiles WHERE player_hash=?").bind(hash).first()||INVASION_PROFILE_ZERO;
@@ -48,9 +48,10 @@ async function invasionMissionState(env,hash,catalog){
  const state=(m,period,stats)=>{
   const progress=Math.min(m.target,Math.max(0,Number(stats[m.metric])||0));
   const done=claimed.has(period+":"+m.id);
-  return {id:m.id,period,title:m.title,description:m.description,target:m.target,progress,xp:m.xp,claimed:done,complete:progress>=m.target};
+  return {id:m.id,period,title:m.title,description:m.description,target:m.target,progress,xp:m.xp,claimed:done,complete:progress>=m.target,unlock:Object.keys(INVASION_HERO_UNLOCKS).find(h=>INVASION_HERO_UNLOCKS[h]===m.id)||null};
  };
- return {day,resetAt,daily:daily.map(m=>state(m,day,d)),heroic:heroic.map(m=>state(m,"heroic",{...h,silver:profile.silver,victories:profile.victories})),profile};
+ const unlocked=INVASION_HERO_NAMES.filter(h=>h==="Aster"||h==="Nerea"||claimed.has("heroic:"+INVASION_HERO_UNLOCKS[h]));
+ return {day,resetAt,unlocked,daily:daily.map(m=>state(m,day,d)),heroic:heroic.map(m=>state(m,"heroic",{...h,silver:profile.silver,victories:profile.victories})),profile};
 }
 async function handleInvasionMissionsV1(request,env){
  const origin=request.headers.get("Origin"),headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Vary":"Origin"};

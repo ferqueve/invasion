@@ -25,7 +25,7 @@ function apply(levels,id,offered){
 }
 function stats(hero,l){
  return {speed:hero.speed*(1+.12*l.speed),cooldown:hero.cooldown*(1-.12*l.cadence),
-  damage:1+l.damage,armor:.15*l.armor,twin:Boolean(l.twin),bulletSpeed:445*(1+.2*l.range)};
+  damage:(hero.damage||1)+l.damage,armor:Math.min(.65,(hero.armor||0)+.15*l.armor),twin:Boolean(l.twin),bulletSpeed:445*(1+.2*l.range)};
 }
 const incoming=(amount,armor)=>Math.max(1,Math.round(amount*(1-armor)));
 const api={OPTIONS,fresh,choices,apply,stats,incoming};

@@ -59,10 +59,10 @@ function flush(){
     const data=await request(p);
     if(!Number.isSafeInteger(data.earned)||data.earned<0)throw Error("Invalid XP");
     // A successfully committed run is removed only after confirmation.
-    if(identity()===p.playerId&&validAlias()){render(data.profile);say("Progreso sincronizado.")}
+    if(identity()===p.playerId&&validAlias()){root.InvasionHeroes?.apply(p.playerId,data.unlocked);render(data.profile);say("Progreso sincronizado.")}
     remove(key);result(p.run.runId,"+"+data.earned+" XP registrados en tu perfil.");
    }catch(e){
-    if(e.status===400){remove(key);result(p.run.runId,"El servidor rechazó los datos de progreso.");say("Una partida no pudo validarse.");continue}
+    if(e.status===400||e.status===403){remove(key);result(p.run.runId,"El servidor rechazó los datos de progreso.");say("Una partida no pudo validarse.");continue}
     result(p.run.runId,"XP pendiente de sincronización. Se reintentará al volver al menú o recargar.");
     say("Progreso pendiente. Podés reintentar la sincronización.");return false;
    }
@@ -78,7 +78,7 @@ async function load(){
  try{
   if(!await flush())return;
   const data=await request({action:"read",playerId:id});
-  if(version===readVersion&&identity()===id&&validAlias()){render(data.profile);say("Progreso guardado en este navegador.")}
+  if(version===readVersion&&identity()===id&&validAlias()){root.InvasionHeroes?.apply(id,data.unlocked);render(data.profile);say("Progreso guardado en este navegador.")}
  }catch{if(version===readVersion)say("Perfil no disponible. Podés seguir jugando.")}
  finally{refresh.disabled=false}
 }

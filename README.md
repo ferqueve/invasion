@@ -1,6 +1,24 @@
-# Guerreros del Olimpo: Invasión — 2.15.0
+# Guerreros del Olimpo: Invasión — 2.16.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
+
+## Novedades 2.16.0 — Guerreros del Olimpo
+
+- Tres guerreros permanentes desbloqueables al **reclamar** misiones heroicas: Talos (Voluntad inquebrantable, ganar sin revivir; 18% de reducción de daño, más lento), Selene (Azote de la plata, 100 enemigos de plata; alcance 380 en vez de 300), Orion (Guerrero intocable, tres victorias con salud ≥80; 2 de daño, menor velocidad/cadencia y alcance). Valores iniciales sujetos a balance.
+- Aster y Nerea siguen disponibles para todos. El desbloqueo pertenece a la identidad del navegador ya existente; no requiere registro. Las recompensas reclamadas antes de esta actualización cuentan. El servidor valida las misiones reclamadas al registrar puntuación y trayectoria. Sin alias, sin conexión inicial al perfil, en local o en edición portal, solo se pueden elegir los guerreros básicos. No se puede recuperar la identidad si se borra el almacenamiento.
+- Ocho guerreros (cinco jugables y tres enemigos) con seis fotogramas de marcha dibujados. El jefe tiene 35 posiciones: respiración 4, marcha 8, ataque 6, daño 3, preparación 4, guardia 4 y derrota 6. El resto conserva animaciones procedurales de respiración, ataque e impacto sobre el arte actualizado. Las imágenes han sido generadas para este proyecto; pueden presentar pequeñas diferencias de pose, proporción o diseño respecto del arte previo.
+- Atlas WebP adicional y sprites estáticos de los nuevos guerreros; reproducidos con el reloj del juego. El escudo, daño, colisión y la transición conservan su lógica. La derrota es solo visual; el enemigo se elimina inmediatamente. Paseo compartido acepta los nombres y avatares nuevos (la sala social no autentica sus apariencias).
+- El ranking conserva una marca por identidad, muestra el personaje que obtuvo el récord y no cambia por una partida de menor puntaje. Se mantiene toda XP, historial y reclamaciones existentes. Se añade una columna de compatibilidad por tabla, sin reconstruirlas.
+
+### Despliegue 2.16.0 (sobre 2.15.0, en orden)
+
+1. Hacer un respaldo de D1 (exportación o Time Travel disponible en Cloudflare). En D1 > olimpo-db > Console, verificar `PRAGMA table_info(invasion_records);` y `PRAGMA table_info(invasion_profile_runs);`. Ejecutar `cloudflare/06_guerreros.sql` **una sola vez**: contiene dos ALTER TABLE aditivos. Si una columna hero_name ya existe, ejecutar solo el ALTER que falte. No ejecutar DROP ni eliminar registros.
+2. En Workers & Pages > olimpo-api > Edit code, reemplazar por completo los tres bloques ya desplegados con el contenido de `cloudflare/ranking-v2.js`, `cloudflare/profile-v1.js` y `cloudflare/missions-v1.js`, respectivamente. **No agregarlos duplicados.** Mantener export default, las rutas existentes, presencia y demás handlers. No se agregan rutas ni bindings. Deploy.
+3. En olimpo-paseo, actualizar `paseo-worker/src/index.js` (Worker independiente; si se usa Wrangler, desde esa carpeta ejecutar `npx wrangler deploy`). Mantener la configuración y el Durable Object existente; no crear un objeto nuevo.
+4. Copiar el contenido del ZIP sobre el repositorio de Invasión y publicar Pages. No se cambia CNAME ni settings.js. No borrar imágenes antiguas.
+5. Verificar: ranking anterior intacto, Mi trayectoria y Oráculo; reclamar una de las tres misiones y comprobar que el guerrero se habilita; elegirlo, jugar, comprobar la identidad/nombre y que otro jugador lo vea en el Paseo. Un récord inferior no sustituye al anterior. Confirmar animación del jefe y rendimiento en móvil. Las pruebas automatizadas ejecutadas localmente no sustituyen la prueba de Cloudflare y móvil real.
+
+Commit sugerido: `feat: v2.16.0 - guerreros desbloqueables y animaciones de combate`.
 
 ## Novedades 2.15.0 — Las misiones del Oráculo
 
