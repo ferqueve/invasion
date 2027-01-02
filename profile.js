@@ -17,7 +17,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 const PLAYER_KEY="disenoit.olympus.invasion.player-id.v1",PREFIX="disenoit.olympus.invasion.profile-pending.v1.";
 const fields=["xp","runs","victories","phases","soldiers","bronze","silver","bosses","bestScore"];
 const alias= $("ranking-alias"),panel=$("career-panel"),status=$("career-status"),refresh=$("career-refresh");
-let activeRun=null,flushing=null,lastProfile=null,readVersion=0;
+let activeRun=null,flushing=null,lastProfile=null,lastProfileIdentity="",readVersion=0;
 const memory=new Map();
 function identity(){try{const id=localStorage.getItem(PLAYER_KEY);return UUID.test(id||"")?id.toLowerCase():""}catch{return ""}}
 function validAlias(){return /^[\p{L}\p{N}_ -]{2,24}$/u.test(alias?.value.trim()||"")}
@@ -25,7 +25,8 @@ function say(msg){if(status)status.textContent=msg}
 function result(runId,msg){if(activeRun?.runId===runId&&$("career-result")){$("career-result").textContent=msg;$("career-result").hidden=false}}
 function render(p){
  if(!p||!fields.every(k=>Number.isSafeInteger(p[k])&&p[k]>=0))throw Error("Invalid profile");
- lastProfile=p;const l=level(p.xp);
+ const id=identity();if(lastProfileIdentity===id&&lastProfile&&p.xp<lastProfile.xp)return;
+ lastProfile=p;lastProfileIdentity=id;const l=level(p.xp);
  $("career-rank").textContent=l.title+" · Nivel "+l.level;
  $("career-xp").textContent=p.xp.toLocaleString("es-UY")+" XP"+(l.remaining?" · "+l.remaining.toLocaleString("es-UY")+" para el próximo nivel":" · Nivel máximo");
  $("career-progress").value=l.progress;
@@ -101,7 +102,10 @@ function submit(id,run){
 }
 function openMenu(){activeRun=null;if(enabled&&pending().size)void flush()}
 function roomLabel(){if(!enabled||!validAlias())return "";const l=lastProfile&&level(lastProfile.xp);return l?l.title+" · Nivel "+l.level:""}
-root.InvasionProfile=Object.freeze({...api,begin,preview,submit,openMenu,roomLabel});
+function applyMissionProfile(id,p){
+ if(enabled&&validAlias()&&identity()===id){try{render(p);say("Progreso sincronizado.")}catch{}}
+}
+root.InvasionProfile=Object.freeze({...api,begin,preview,submit,openMenu,roomLabel,syncPending:flush,applyMissionProfile});
 if(!enabled)return;
 panel.hidden=false;refresh.addEventListener("click",load);
 alias.addEventListener("input",()=>{readVersion++;if(!validAlias()){$("career-stats").hidden=true;$("career-room").textContent="";say("Elegí un alias para progresar.")}});

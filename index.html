@@ -7,11 +7,11 @@
 <meta name="description" content="Guerreros del Olimpo: Invasión. Elegí tu guerrero y defendé los templos de las cinco oleadas.">
 <title>Guerreros del Olimpo: Invasión</title>
 <link rel="icon" type="image/webp" sizes="256x256" href="img/logo.webp">
-<link rel="stylesheet" href="styles.css?v=2.14.0">
+<link rel="stylesheet" href="styles.css?v=2.15.0">
 <script defer src="vendor/phaser.min.js"></script>
 <script defer src="settings.js?v=2.9.1"></script>
 <script defer src="ads.js?v=2.9.1"></script>
-<script defer src="ranking.js?v=2.8.2"></script>
+<script defer src="ranking.js?v=2.15.0"></script>
 <script defer src="presence.js?v=2.4.0"></script>
 <script defer src="motion.js?v=2.5.0"></script>
 <script defer src="effects.js?v=2.5.1"></script>
@@ -24,8 +24,9 @@
 <script defer src="scoring.js?v=2.12.0"></script>
 <script defer src="dialogue.js?v=2.13.0"></script>
 <script defer src="transition.js?v=2.13.0"></script>
-<script defer src="profile.js?v=2.14.0"></script>
-<script defer src="game.js?v=2.14.0"></script>
+<script defer src="profile.js?v=2.15.0"></script>
+<script defer src="missions.js?v=2.15.0"></script>
+<script defer src="game.js?v=2.15.0"></script>
 <script async
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2134972300179609"
     crossorigin="anonymous">
@@ -59,7 +60,7 @@
     <a href="#global-ranking" class="button outline ranking-link">Ver ranking ↓</a>
   </section>
   <section id="career-panel" class="career-panel" aria-label="Perfil del guerrero" hidden>
-    <div class="career-heading"><div><h2>Mi trayectoria</h2><p id="career-status" role="status">Consultando perfil…</p></div><button type="button" id="career-refresh" class="button outline">Actualizar</button></div>
+    <div class="career-heading"><div><h2>Mi trayectoria</h2><p id="career-status" role="status">Consultando perfil…</p></div><div class="career-actions"><button type="button" id="missions-menu" class="button" hidden>Misiones del Oráculo</button><button type="button" id="career-refresh" class="button outline">Actualizar</button></div></div>
     <div id="career-stats" hidden>
       <strong id="career-rank"></strong><small id="career-xp"></small>
       <progress id="career-progress" max="1" value="0" aria-label="Experiencia hacia el próximo nivel"></progress>
@@ -92,7 +93,7 @@
     </div>
     <section id="sanctuary-panel" class="sanctuary-panel" hidden aria-label="Paseo de los Inmortales">
       <div class="sanctuary-info"><strong id="sanctuary-hint" role="status">Explorá el paseo.</strong><small id="phase-bonus" class="phase-bonus" hidden></small><small id="sanctuary-upgrades">Sin bendiciones todavía</small><small id="career-room" class="career-room"></small><small id="room-status" class="room-status" role="status">Paseo en modo individual</small></div>
-      <div class="sanctuary-actions"><button id="sanctuary-action" class="button" type="button" disabled>Acercate a un lugar</button><button id="sanctuary-exit" class="button outline" type="button" hidden>Volver al menú</button></div>
+      <div class="sanctuary-actions"><button id="sanctuary-action" class="button" type="button" disabled>Acercate a un lugar</button><button id="missions-sanctuary" class="button outline" type="button" hidden>Ver misiones</button><button id="sanctuary-exit" class="button outline" type="button" hidden>Volver al menú</button></div>
     </section>
     <div class="touch" id="touch-controls" aria-label="Controles táctiles">
       <div class="joystick" id="joystick" aria-hidden="true"><div class="joystick-knob" id="joystick-knob"></div></div>
@@ -112,12 +113,18 @@
         <tbody id="ranking-rows"></tbody>
       </table>
     </div>
-    <p class="ranking-privacy">Al jugar con un alias, autorizás publicar tu alias, código público, personaje, fase y mejor puntaje. Una identidad aleatoria se guarda en este navegador y se transmite al servidor, que conserva solo su huella. Si borrás los datos del sitio o cambiás de navegador, tendrás una nueva identidad. Usá un seudónimo; no ingreses datos personales. La presencia en línea cuenta sesiones anónimas, incluso si no publicás tu puntaje. En el paseo compartido, tu alias, personaje y posición son visibles temporalmente para los demás visitantes; si no elegís alias, aparecés como Visitante. No se comparte el identificador privado del ranking. Con alias, también se conserva de forma privada tu historial resumido de partidas, experiencia y estadísticas asociados a la misma huella de identidad; el progreso comienza en esta versión. Para frenar abusos, al consultar o guardar el perfil o publicar un puntaje el servidor guarda temporalmente una huella de tu dirección IP. <a href="https://guerrerosdelolimpo.com/privacidad.html" data-external>Privacidad del proyecto</a>.</p>
+    <p class="ranking-privacy">Al jugar con un alias, autorizás publicar tu alias, código público, personaje, fase y mejor puntaje. Una identidad aleatoria se guarda en este navegador y se transmite al servidor, que conserva solo su huella. Si borrás los datos del sitio o cambiás de navegador, tendrás una nueva identidad. Usá un seudónimo; no ingreses datos personales. La presencia en línea cuenta sesiones anónimas, incluso si no publicás tu puntaje. En el paseo compartido, tu alias, personaje y posición son visibles temporalmente para los demás visitantes; si no elegís alias, aparecés como Visitante. No se comparte el identificador privado del ranking. Con alias, también se conserva de forma privada tu historial resumido de partidas, experiencia, estadísticas y misiones reclamadas asociados a la misma huella de identidad; el progreso comienza en esta versión. Para frenar abusos, al consultar o guardar el perfil o publicar un puntaje el servidor guarda temporalmente una huella de tu dirección IP. <a href="https://guerrerosdelolimpo.com/privacidad.html" data-external>Privacidad del proyecto</a>.</p>
   </section>
   <div class="tips"><div><strong>Cómo jugar</strong><p>Eliminá la cantidad indicada de enemigos y derrotá al jefe de cada fase. Soldados y élites poseen distinta resistencia. Los cristales verdes recuperan salud. Rodeá el escudo azul de los jefes para atacar desde otro ángulo. Con ESPACIO podés disparar hacia enemigos cubiertos; los obstáculos siguen deteniendo la energía.</p></div><div><strong>Tu objetivo</strong><p>Superá las cinco fases. Entre ellas, visitá el Paseo de los Inmortales y elegí una bendición gratuita. Podés revivir una vez por partida. Ganá bonos por rapidez y salud al completar cada fase. El récord se guarda localmente.</p></div></div>
   <footer><span>Guerreros del Olimpo: Invasión · DisenoIT</span><span id="visits" hidden></span><a data-external href="https://buymeacoffee.com/programadoruy" target="_blank" rel="noopener noreferrer">Apoyar el proyecto</a></footer>
   <a id="project-link" data-external hidden target="_blank" rel="noopener noreferrer">Continuá tu aventura en Guerreros del Olimpo</a>
 </main>
+<dialog id="missions-dialog" aria-labelledby="missions-title">
+  <div class="missions-header"><div><div class="eyebrow">ORÁCULO</div><h2 id="missions-title">Misiones</h2></div><button id="missions-close" type="button" class="button outline" autofocus>Cerrar</button></div>
+  <div class="missions-tabs" role="group" aria-label="Tipo de misión"><button type="button" id="missions-tab-daily" class="button outline" aria-pressed="true">Diarias</button><button type="button" id="missions-tab-heroic" class="button outline" aria-pressed="false">Heroicas</button><button type="button" id="missions-refresh" class="button outline">Actualizar</button></div>
+  <p id="missions-status" role="status"></p><p id="missions-reset"></p>
+  <div id="missions-list" aria-label="Desafíos disponibles"></div>
+</dialog>
 <noscript>Activá JavaScript para jugar.</noscript>
 <dialog id="simulation-dialog" aria-labelledby="simulation-title">
   <div class="simulation-panel"><div class="eyebrow">MODO DE PRUEBA · SIN PUBLICIDAD REAL</div>

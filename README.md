@@ -1,6 +1,35 @@
-# Guerreros del Olimpo: Invasión — 2.14.0
+# Guerreros del Olimpo: Invasión — 2.15.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
+
+## Novedades 2.15.0 — Las misiones del Oráculo
+
+- Tres desafíos diarios, con tres conjuntos rotativos compartidos por todos los jugadores. Se renuevan a las 00:00 UTC (el panel muestra el horario local). Los desafíos cuentan las partidas registradas durante el día UTC, incluso varias partidas; si una partida se sincroniza tarde, corresponde al día en que el servidor la registra.
+- Seis misiones heroicas permanentes: vencer sin revivir, ganar con Aster, ganar con Nerea, derrotar 100 guerreros de plata, ganar tres veces con al menos 80 de salud, y ganar veinte partidas.
+- Las misiones se siguen automáticamente; no hay obligación de aceptarlas antes de jugar. El progreso se calcula en el Worker a partir de los registros de partidas de 2.14.0. Las heroicas reconocen el historial guardado. Los desafíos diarios deben reclamarse antes de su renovación; no se pierde XP ya ganada.
+- El jugador abre el panel desde Mi trayectoria, en el Oráculo del Paseo libre o con el botón Ver misiones junto a las bendiciones durante el descanso. Las bendiciones y el portal conservan sus reglas. El panel pausa la interacción y no avanza el reloj ni cambia el puntaje.
+- Recompensas: 80–150 XP por diaria; 200–700 XP por heroica. La XP se acredita con una reclamación única por identidad, misión y período, mediante trigger SQLite. Los personajes desbloqueables quedan para 2.16.0; los identificadores permanentes de las heroicas permitirán asociarlos posteriormente.
+- Se mantiene el modo privado sin alias. Consultar misiones con alias puede crear la identidad antes de iniciar la partida, pero no publica un puntaje. Se guardan la huella de identidad y los registros de recompensas; no se envía la identidad al Paseo.
+- Solo se verifica la coherencia de las partidas registradas, no el combate real. No se añaden premios económicos, ventajas de combate ni cambios al ranking.
+- La consulta de misiones y las reclamaciones comparten el límite previo de 60 solicitudes por conexión cada diez minutos; no hay sondeo automático del tablero.
+
+### Despliegue 2.15.0 (en orden)
+
+1. Si aún no está instalada la 2.14.0, completar antes sus instrucciones de despliegue. En Cloudflare > D1 > olimpo-db > Console, ejecutar `cloudflare/05_misiones.sql` completo. Es aditivo e idempotente: agrega una tabla, dos índices y un trigger; no borra datos.
+2. En Workers & Pages > olimpo-api > Edit code, agregar al inicio del fetch:
+
+   ```js
+   if (new URL(request.url).pathname === "/invasion/missions/v1") {
+     return handleInvasionMissionsV1(request, env);
+   }
+   ```
+
+3. Pegar el contenido de `cloudflare/missions-v1.js` al final del Worker, **fuera** de export default. No reemplazar los handlers de ranking, presencia ni perfil. Reutiliza funciones de ranking-v2.js y profile-v1.js. Guardar y Deploy.
+4. Copiar los archivos de la actualización al repositorio de Invasión y publicar Pages. No se modifica el Worker olimpo-paseo ni CNAME.
+5. Probar desde el sitio oficial: ingresar un alias, abrir Misiones del Oráculo, jugar y finalizar una partida, volver a abrir el tablero, reclamar una misión completa, recargar y verificar que no se pueda reclamar dos veces. Probar también el Oráculo de visita libre y la elección de bendiciones entre fases.
+6. Actualizar la política del dominio principal para declarar los registros privados de misiones reclamadas.
+
+Pruebas: `node tests/missions.cjs`, `node tests/missions-worker.cjs`, `node tests/smoke.cjs`. Probado con SQLite real y DOM/Phaser simulados; falta validar en D1 y navegador/móvil reales.
 
 ## Novedades 2.14.0 — Mi trayectoria
 

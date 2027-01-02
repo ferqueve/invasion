@@ -207,7 +207,11 @@ async function submit(score) {
     }
 }
 
-window.InvasionRanking = Object.freeze({openMenu, begin, pendingRevival, resumed, submit});
+// A named visitor may consult missions before playing, without publishing a score.
+function identityForProfile(){
+    return enabled && validAlias(alias.value.trim()) ? getOrCreatePlayerId() : "";
+}
+window.InvasionRanking = Object.freeze({openMenu, begin, pendingRevival, resumed, submit, identityForProfile});
 if (settings.edition === "portal" || !endpoint) return;
 profile.hidden = !enabled;
 panel.hidden = false;
