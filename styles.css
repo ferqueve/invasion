@@ -160,3 +160,12 @@ body:not(.playing) .stage{max-height:none}
 .scene-transition{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#090706;color:#f4d592;text-align:center;padding:14px;gap:8px;opacity:0;pointer-events:auto}
 .scene-transition strong{font:700 clamp(24px,5vw,48px)/1.1 Georgia,'Times New Roman',serif}
 .scene-transition span{font-size:clamp(12px,2vw,17px);color:#e4d3bc}
+
+/* Permanent career, displayed outside combat. */
+.career-panel{margin:16px 0;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:15px}
+.career-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.career-heading h2{margin:0;font:700 25px Georgia,serif;color:#f4d592}.career-heading p{margin:4px 0 0;color:var(--muted);font-size:12px}
+#career-stats{margin-top:14px}#career-rank{color:#f4d592;font-size:18px}#career-xp{display:block;font-size:12px;color:var(--muted);margin:3px 0}
+#career-progress{display:block;width:100%;height:12px;accent-color:#d8b66b;margin:8px 0 14px}
+.career-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.career-metrics div{padding:8px 10px;border:1px solid var(--line);border-radius:9px}.career-metrics span{display:block;font-size:11px;color:var(--muted)}.career-metrics strong{font-size:20px;color:#f4d592}
+.playing .career-panel{display:none}.overlay .career-result{color:#f4d592;font-size:13px;margin:8px auto 0}.career-room{color:#f4d592}.career-room:empty{display:none}
+@media(max-width:600px){.career-panel{padding:12px}.career-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -7,7 +7,7 @@ const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 const PID='11111111-2222-4333-8444-555555555555', PENDING='disenoit.olympus.invasion.pending-score.v1';
-function fixture({host='invasion.guerrerosdelolimpo.com', edition='own',storage=new Map()}={}) {
+function fixture({host='invasion.guerrerosdelolimpo.com', edition='own',storage=new Map(),careerMock}={}) {
     const nodes = new Map(), calls = [], windowListeners = {};
     const element = () => ({
         hidden:false, disabled:false, value:'', textContent:'', children:[], style:{},
@@ -24,7 +24,7 @@ function fixture({host='invasion.guerrerosdelolimpo.com', edition='own',storage=
     const doc = {getElementById:get,querySelectorAll:()=>[],addEventListener(){},
         createElement:element,head:{append(){}}};
     let justDown=()=>false, fail=false, entries=[], sceneClass, adAvailable=true, adResult=true;
-    const window = {INVASION_SETTINGS:{edition,productionHost:'invasion.guerrerosdelolimpo.com',
+    const window = {InvasionProfile:careerMock, INVASION_SETTINGS:{edition,productionHost:'invasion.guerrerosdelolimpo.com',
         rankingEndpoint:'https://olimpo-api.example/invasion/scores'},
         addEventListener(t,f){const prev=windowListeners[t];windowListeners[t]=e=>{prev?.(e);f(e)}}, InvasionAds:{available:()=>adAvailable,mode:'demo',
             request:async()=>({completed:adResult})}};
@@ -149,5 +149,13 @@ vm.runInNewContext(read('game.js'),context);
     f=fixture({edition:'portal'});await tick();s=f.makeScene();s.begin();s.end(true);await tick();
     assert.equal(f.calls.length,0);
     console.log('PASS: local and portal builds never contact production endpoint');
+    const recorded=[],careerMock={begin:name=>name?{runId:"test"}:null,preview(){},submit:(id,run)=>recorded.push(run)};
+    const cf=fixture({careerMock});await tick();cf.get("ranking-alias").value="Guerrero";
+    const cs=cf.makeScene();cs.begin();cs.careerKills.soldiers=8;cs.health=0;cs.score=80;cs.end(false);
+    assert.equal(recorded.length,0);
+    await cs.tryRevive();assert.equal(recorded.length,0);cs.careerKills.bronze=2;cs.health=0;cs.score=120;cs.end(false);await tick();
+    assert.equal(recorded.length,1);assert.equal(recorded[0].soldiers,8);assert.equal(recorded[0].bronze,2);assert.equal(recorded[0].revived,true);
+    cs.publishCareer();cs.publishFinalScore();assert.equal(recorded.length,1);
+    console.log("PASS: career only finalizes after the revive decision; cumulative run stats once");
 })().catch(e=>{console.error(e);process.exitCode=1});
 

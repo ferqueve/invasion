@@ -1,6 +1,32 @@
-# Guerreros del Olimpo: Invasión — 2.13.0
+# Guerreros del Olimpo: Invasión — 2.14.0
 
 Minijuego de acción y supervivencia desarrollado por **DisenoIT** (Fernando Quevedo). Una nueva identidad mitológica con recursos gráficos originales generados para este proyecto, conservando el motor Phaser 3.55.2 y el sistema de fases y publicidad de la versión anterior.
+
+## Novedades 2.14.0 — Mi trayectoria
+
+- Perfil persistente para partidas con alias en el sitio oficial. Usa la identidad aleatoria existente del navegador, sin cuenta ni contraseña. Cambiar el alias no reinicia el perfil; borrar almacenamiento o cambiar de dispositivo sí cambia la identidad. Las partidas privadas, locales y de la edición portal no envían progreso.
+- Estadísticas acumuladas: partidas terminadas, victorias, fases completadas, soldados/bronce/plata derrotados por disparo, jefes y mejor puntaje desde esta versión. La experiencia se calcula en el servidor: 2 por enemigo normal, 25 por jefe, 40 por fase completa y 100 adicionales por victoria. Nivel = min(100, 1 + floor(sqrt(XP / 100))). Los rangos son cosméticos; no cambian el combate.
+- El menú muestra nivel, barra al siguiente nivel y estadísticas; el Paseo muestra el rango del perfil consultado. El final de partida muestra la XP, pendiente hasta que el servidor confirme. Una muerte con opción de revivir no finaliza el registro hasta que se abandone la pantalla de derrota o se cierre la pestaña sin volver; una reanimación conserva los contadores de la misma partida. Abandonar en mitad de una partida no suma XP.
+- Un identificador único por partida y un trigger de SQLite permiten reintentar sin acreditar dos veces. Los envíos pendientes se conservan en el navegador cuando el almacenamiento está disponible; si el navegador termina el proceso sin emitir eventos, puede perderse una partida aún no guardada. La API valida límites y coherencia, no certifica combate ejecutado en el navegador. No hay recompensas competitivas todavía.
+- Los registros históricos del ranking no contienen las estadísticas necesarias y no se convierten automáticamente a XP. No se altera el ranking existente ni se modifica el Worker social. Misiones y desbloqueos quedan para versiones siguientes.
+
+### Despliegue 2.14.0 (en este orden)
+
+1. En Cloudflare > Storage & databases > D1 > olimpo-db > Console, ejecutar el SQL completo de `cloudflare/04_perfiles.sql`. Es aditivo e idempotente.
+2. En Workers & Pages > olimpo-api > Edit code, al inicio del método fetch existente añadir:
+
+   ```js
+   if (new URL(request.url).pathname === "/invasion/profile/v1") {
+     return handleInvasionProfileV1(request, env);
+   }
+   ```
+
+3. Pegar el contenido completo de `cloudflare/profile-v1.js` al final del Worker, **fuera** de export default. Depende de los helpers y constantes de `cloudflare/ranking-v2.js` ya desplegados en 2.12; no duplicar ese bloque ni reemplazar las otras rutas. Guardar y Deploy.
+4. Copiar la actualización en el repositorio de Invasión y publicar en Pages como siempre. El frontend nuevo usa el endpoint anterior para el ranking y deriva /invasion/profile/v1 para el perfil.
+5. En el sitio oficial, usar un alias, terminar una partida; si hay opción de revivir, elegir volver al menú o jugar de nuevo. Revisar Mi trayectoria y recargar. Probar también una partida privada, reanimación y sincronización después de una desconexión.
+6. Actualizar la política de privacidad del dominio principal: registro privado de estadísticas y experiencia por identidad de navegador, límites de solicitudes del perfil y conservación de la huella temporal de IP. El endpoint solo responde al titular de la identidad privada, que funciona como credencial; no publicar ni compartir ese UUID.
+
+Pruebas locales: `node tests/profile.cjs`, `node tests/profile-worker.cjs`, `node tests/ranking.cjs`. La migración está probada en SQLite, pendiente de desplegar y validar en D1 real. El límite de 60 solicitudes cada 10 minutos por conexión es compartido con el ranking.
 
 ## Novedades 2.13.0
 
